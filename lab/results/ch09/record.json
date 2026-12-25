@@ -1,0 +1,19 @@
+{
+ "command": "python ch09/run.py",
+ "seed": 20260909,
+ "seconds": 65.6,
+ "finished_utc": "2026-12-22T10:30:37.032827+00:00",
+ "python": "3.12.10",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "source_sha256": {
+  "ch09/run.py": "09ad21cb877e6b6bb2e05703ae8253bb23c47787535d52396bfce6c933f6cac7",
+  "rwr/filters.py": "4943c8463e53802df1565e94ab4f1805596cc3332fdc047c12103b53bcdc4fb0",
+  "rwr/rover_policy.py": "9bca6a0957d3ac1d57e40f434a549f72d20acd1728a954fd720c001ad06ec6c5",
+  "rwr/rover.py": "db08f6ca9cd57440671214bc41f83ecf553112aa546c0b8aabba53d2d7f27539",
+  "rwr/safeset.py": "9f5c68e3b54d41018a70a56830ac5f535d7964856482720c48ce48bf2b39055b",
+  "rwr/ensemble.py": "6d25aaa0b745866af01be2bc0735dd275046dcddb95e63c423d6664f76acde54"
+ },
+ "results_sha256": "1d910dc93951a3bdfd08aa84e5eca2528eb36ee2624fac5d0c2ee70b988e10bd"
+}

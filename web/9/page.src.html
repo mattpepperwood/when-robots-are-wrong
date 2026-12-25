@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safety Filters | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{display:block;width:210px;max-width:100%;margin-top:8px;accent-color:var(--ok)}label.c{display:flex;gap:8px;align-items:center;min-height:40px;color:var(--ink)}
+.pic{max-width:560px}select.w{width:210px}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 9</p>
+<h1>Safety filters</h1>
+<p>The policy may ask for anything. The filter decides what reaches the motors.</p>
+
+<section><h2>1. Drive at the wall</h2>
+<p>The driver wants a steady speed and never looks at the wall, 3 metres ahead. Everything depends on the filter.</p>
+<div class="row"><label>Filter<select id="filter" class="w"><option value="distance">on distance alone</option><option value="braking">on braking distance</option><option value="none">none</option></select></label>
+<label>Speed the driver wants: <b id="wantv"></b><input type="range" id="want" min="0.5" max="4" step="0.1" value="3"></label>
+<label>Decay rate &kappa;<select id="kappa"><option>1</option><option>0.3</option><option>0.1</option><option>0.03</option><option>0.01</option></select></label></div>
+<div class="row"><label>Safety margin: <b id="cv"></b><input type="range" id="c" min="0" max="0.5" step="0.01" value="0.05"></label>
+<label>Friction of the floor: <b id="gripv"></b><input type="range" id="grip" min="0.25" max="0.6" step="0.01" value="0.5"></label>
+<label>Age of the reading: <b id="delayv"></b><input type="range" id="delay" min="0" max="200" step="10" value="0"></label></div>
+<label class="c"><input type="checkbox" id="repair"> The filter knows the age and rolls the reading forward</label>
+<button class="p" id="go" style="margin-top:8px">Drive</button>
+<div class="out"><div id="map" class="pic"></div><p id="say" aria-live="polite"></p></div>
+<p class="mut">A constant push of 0.5 m/s&sup2; towards the wall is always on. The margin applies to the filter on braking distance, which assumes a friction of at least 0.50 and a push no larger than this one.</p></section>
+
+<section><h2>2. Aim at the cliff</h2>
+<p>The rover drives at 1 metre per second and cannot stop. Choose where it points and how it wants to turn.</p>
+<div class="row"><label>Angle towards the edge: <b id="angv"></b><input type="range" id="ang" min="-30" max="90" step="5" value="45"></label>
+<label>Turn it wants: <b id="turnv"></b><input type="range" id="turn" min="-1.5" max="1.5" step="0.1" value="0"></label>
+<label>Decay rate &kappa;<select id="rk"><option>1</option><option>0.3</option><option>0.1</option><option>0.03</option></select></label></div>
+<div class="row"><label>Share of the turn the floor delivers: <b id="gainv"></b><input type="range" id="gain" min="0.3" max="1" step="0.05" value="0.8"></label>
+<label class="c"><input type="checkbox" id="on" checked> Filter on (5 cm margin, assumes 80%)</label></div>
+<div class="out"><div id="field" class="pic"></div><p id="tell" aria-live="polite"></p></div></section>
+<p class="mut">Both robots are simulated with the same equations as the book's lab. Nothing leaves this page.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+const $=i=>document.getElementById(i),X=d=>40+d*(W-60)/3,Y=v=>14+(4.2-v)*59;let W=510,run=null,timer=0;
+const names={distance:"on distance alone",braking:"on braking distance",none:"none"};
+function options(){return{d0:3,v0:+$("want").value,want:+$("want").value,filter:$("filter").value,kappa:+$("kappa").value,c:+$("c").value,grip:+$("grip").value,delay:Math.round(+$("delay").value/10),repair:$("repair").checked,e:.5,steps:2000}}
+function draw(k){W=roomFor("map",510);$("wantv").textContent=(+$("want").value).toFixed(1)+" m/s";$("cv").textContent=(100*$("c").value).toFixed(0)+" cm";$("gripv").textContent=(+$("grip").value).toFixed(2);$("delayv").textContent=$("delay").value+" ms";
+ const edge=[];for(let s=0;s<=4.2;s+=.05){const q=stopConstant(s,B);if(q>3)break;edge.push([q,s])}
+ const L=a=>a.map((p,i)=>(i?"L":"M")+X(clamp(p[0],0,3)).toFixed(1)+" "+Y(Math.min(p[1],4.2)).toFixed(1)).join(""),area=L(edge)+`L${X(3)} ${Y(4.2)}L${X(3)} ${Y(0)}Z`,p=run?run.path.slice(0,k):[[3,+$("want").value]],now=p[p.length-1],bad=run&&run.crash&&k>=run.path.length;
+ $("map").innerHTML=`<svg viewBox="0 0 ${W} 300" role="img" aria-label="Map of distance and speed with the path of the cart"><rect x="40" y="14" width="${W-60}" height="248" fill="var(--bg)"/><path d="${area}" fill="var(--ok)" opacity=".2"/><path d="${L(edge)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`+
+ [0,1,2,3].map(t=>`<text class="m" x="${X(t)}" y="279" text-anchor="middle">${t}</text>`).join("")+[0,1,2,3,4].map(t=>`<text class="m" x="32" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join("")+
+ `<text class="m" x="${X(1.5)}" y="296" text-anchor="middle">Distance to the wall (m)</text><text class="m" transform="translate(13 138) rotate(-90)" text-anchor="middle">Speed (m/s)</text><text x="${X(2.2)}" y="${Y(.35)}" text-anchor="middle">can still stop</text>`+
+ `<path d="${L(p)}" fill="none" stroke="${bad?"var(--bad)":"var(--ok)"}" stroke-width="3" ${bad?'stroke-dasharray="7 4"':""}/>`+
+ (bad?`<path d="M${X(0)-7} ${Y(now[1])-7}l14 14m0 -14l-14 14" stroke="var(--bad)" stroke-width="4"/>`:`<circle cx="${X(Math.max(now[0],0))}" cy="${Y(Math.min(now[1],4.2))}" r="7" fill="var(--ok)" stroke="var(--bg)" stroke-width="2"/>`)+`</svg>`;}
+function tellCart(){const e=run.path[run.path.length-1],n=run.path.length-1;
+ $("say").innerHTML=(run.crash?`<b>It hits the wall</b> at ${e[1].toFixed(1)} m/s after ${run.seconds.toFixed(1)} s.`:run.still?`<b>It stops</b> ${(100*Math.max(e[0],0)).toFixed(0)} cm from the wall after ${run.seconds.toFixed(1)} s.`:`<b>It is still creeping</b> after ${run.seconds.toFixed(0)} s, ${(100*e[0]).toFixed(0)} cm from the wall.`)+(run.changed?` The filter changed the action in ${(100*run.changed/n).toFixed(0)}% of steps.`:" The filter never acted.")}
+function reset(){cancelAnimationFrame(timer);run=null;draw(1);$("say").textContent="Press Drive."}
+for(const i of ["filter","want","kappa","c","grip","delay","repair"])$(i).oninput=reset;
+$("go").onclick=()=>{cancelAnimationFrame(timer);run=driveCart(options());const n=run.path.length,t0=performance.now(),show=()=>{draw(n);tellCart()};
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return show();$("say").textContent="";
+ const tick=()=>{const k=Math.floor((performance.now()-t0)/10)+1;if(k>=n||k>600)return show();draw(k);timer=requestAnimationFrame(tick)};tick()};
+function rover(){const w=roomFor("field",510),z=w*78/510;const a=+$("ang").value,turn=+$("turn").value,gain=+$("gain").value,on=$("on").checked;$("angv").textContent=a+"°";$("turnv").textContent=turn===0?"straight on":Math.abs(turn).toFixed(1)+(turn>0?" rad/s away":" rad/s towards");$("gainv").textContent=(100*gain).toFixed(0)+"%";
+ const r=driveRover({s0:[0,.3,-a*Math.PI/180],turn,on,kappa:+$("rk").value,c:.05,gain,steps:100}),PX=x=>w*70/510+x*z,PY=y=>30+(1.2-y)*z,L=p=>p.map((q,i)=>(i?"L":"M")+PX(q[0]).toFixed(1)+" "+PY(q[1]).toFixed(1)).join("");
+ let acts="",i=0;while(i<r.marks.length){if(!r.marks[i]){i++;continue}let j=i;while(j<r.marks.length&&r.marks[j])j++;acts+=L(r.path.slice(i,j+1));i=j}
+ const e=r.path[r.path.length-1],first=r.marks.indexOf(true),most=Math.max(...r.turns.map((u,k)=>r.marks[k]?Math.abs(u):0)),low=Math.min(...r.path.map(p=>p[1]))-EDGE;
+ $("field").innerHTML=`<svg viewBox="0 0 ${w} ${Math.round(PY(EDGE)+53)}" role="img" aria-label="The rover seen from above, near the cliff edge"><rect x="0" y="0" width="${w}" height="${PY(EDGE)}" fill="var(--bg)"/><rect x="0" y="${PY(EDGE)}" width="${w}" height="60" fill="var(--mut)" opacity=".35"/><path d="M0 ${PY(EDGE)}H${w}" stroke="var(--ink)" stroke-width="2.5"/><text x="12" y="${PY(EDGE)+24}">over the edge</text>`+
+ `<path d="${L(r.path)}" fill="none" stroke="${r.fell?"var(--bad)":"var(--ok)"}" stroke-width="3" ${r.fell?'stroke-dasharray="7 4"':""}/>`+(acts?`<path d="${acts}" fill="none" stroke="var(--ink)" stroke-width="6" opacity=".75"/>`:"")+
+ `<circle cx="${PX(0)}" cy="${PY(.3)}" r="7" fill="var(--ink)"/>`+(r.fell?`<path d="M${PX(e[0])-7} ${PY(e[1])-7}l14 14m0 -14l-14 14" stroke="var(--bad)" stroke-width="4"/>`:"")+`</svg>`;
+ $("tell").innerHTML=(r.fell?"<b>The rover goes over the edge.</b>":`<b>It stays on solid ground.</b> The closest it comes is ${(100*low).toFixed(0)} cm.`)+(first<0?(on?" The filter never acted.":""):` The filter first acts ${(100*(r.path[first][1]-EDGE)).toFixed(0)} cm from the edge (thick line) and turns at up to ${most.toFixed(1)} rad/s.`)}
+for(const i of ["ang","turn","rk","gain","on"])$(i).oninput=rover;
+reset();rover();onRedraw(()=>{draw(run?run.path.length:1);rover()});
+</script></body></html>

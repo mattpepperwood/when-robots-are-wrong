@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Honest Error Bars | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{width:min(420px,100%);display:block;margin-top:8px;accent-color:var(--ok)}select{width:auto;max-width:100%}
+td:nth-child(2){white-space:nowrap}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 6</p>
+<h1>Honest error bars</h1>
+<p>A cart states how much room it needs to stop. See when it keeps its word.</p>
+
+<section><h2>1. Three hundred stops</h2>
+<p>Each mark is one stop by a separately trained cart. Its height is the room left inside the stated bound. Crosses needed more room than stated.</p>
+<div class="row"><label for="l">Stated level: <b id="lv"></b><input type="range" id="l" min="0" max="5" value="4"></label>
+<label>Margin<select id="k"><option value="constant" selected>the same at every speed</option><option value="scaled">grows with speed squared</option></select></label></div>
+<div class="out" id="stops" aria-live="polite"></div></section>
+
+<section><h2>2. Change the floor</h2>
+<p>The bounds state 90% and were calibrated at an average grip of 0.50. Now move the cart to other floors without calibrating again.</p>
+<div class="row"><label for="g">Average grip: <b id="gv"></b><input type="range" id="g" min="0" max="7" value="5"></label>
+<label>Margin<select id="m"><option value="constant" selected>the same at every speed</option><option value="groups">one per speed group</option><option value="scaled">grows with speed squared</option></select></label></div>
+<div class="out" id="floor" aria-live="polite"></div></section>
+
+<section><h2>3. A hundred calibration stops</h2>
+<p>Spread them over more or fewer days. Bars show the middle 90% of 2000 calibrations, and marks show the average.</p>
+<label for="d">Days: <b id="dv"></b><input type="range" id="d" min="0" max="6" value="2"></label>
+<div class="out" id="days" aria-live="polite"></div></section>
+<p class="mut">Everything here replays results computed by the book's lab with a simulated cart.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+let W=400;
+const D=@@DATA@@,$=i=>document.getElementById(i),pc=x=>(100*x).toFixed(0)+"%";
+function stops(){W=roomFor("stops",400);const i=+$("l").value,r=misses(D,$("k").value,i),L=D.levels[i];$("lv").textContent=pc(L);$("l").setAttribute("aria-valuetext",pc(L));
+ const x=v=>40+(v-1.3)/2.2*(W-50),y=m=>110-Math.max(-.45,Math.min(.45,m))*220,n=r.slow+r.fast;
+ $("stops").innerHTML=`<svg viewBox="0 0 ${W} 232" style="max-width:620px" role="img" aria-label="${n} of 300 stops needed more room than stated"><rect x="40" y="110" width="${W-50}" height="100" fill="var(--line)" opacity=".55"/>`+
+ [.4,.2,0,-.2,-.4].map(t=>`<text class="m" x="34" y="${y(t)+4}" text-anchor="end">${t*100}</text>`).join("")+[1.5,2,2.5,3].map(t=>`<text class="m" x="${x(t)}" y="226" text-anchor="middle">${t}${t===3?" m/s":""}</text>`).join("")+
+ `<line x1="40" x2="${W-10}" y1="110" y2="110" stroke="var(--ink)" stroke-width="1.5"/>`+
+ r.room.map((m,k)=>{const a=x(D.replay.x[k]).toFixed(1),b=y(m).toFixed(1);return m>=0?`<circle cx="${a}" cy="${b}" r="2.6" fill="var(--ok)"/>`:`<path d="M${a-3.5} ${b-3.5}l7 7m0-7l-7 7" stroke="var(--bad)" stroke-width="2.4"/>`}).join("")+`</svg>
+ <p class="mut">Height: room left, in centimetres. Across: speed reading.</p>
+ <table><tr><th>Stated: at most ${pc(1-L)} misses</th><th>Misses</th><th>Share</th></tr><tr><td>All stops</td><td>${n} of 300</td><td>${pc(n/300)}</td></tr><tr><td>Below 2.5 m/s</td><td>${r.slow} of ${r.nSlow}</td><td>${pc(r.slow/r.nSlow)}</td></tr><tr><td>2.5 m/s and above</td><td>${r.fast} of ${r.nFast}</td><td>${pc(r.fast/r.nFast)}</td></tr></table>`}
+const X=v=>4+v*(W-60),bar=(y,v,l)=>`<text x="4" y="${y-7}">${l}</text><rect x="4" y="${y}" width="${W-60}" height="14" rx="3" fill="var(--line)"/><rect x="4" y="${y}" width="${(W-60)*v}" height="14" rx="3" fill="${v<.88?"var(--bad)":"var(--ok)"}"/><text x="${W-48}" y="${y+12}">${pc(v)}</text>`;
+const mark=h=>`<line x1="${X(.9)}" x2="${X(.9)}" y1="14" y2="${h}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 3"/>`;
+function floor(){W=roomFor("floor",400);const f=floorAt(D,$("m").value,+$("g").value);$("gv").textContent=f.grip.toFixed(2);$("g").setAttribute("aria-valuetext","grip "+f.grip.toFixed(2));
+ $("floor").innerHTML=`<svg viewBox="0 0 ${W} 190" style="max-width:560px" role="img" aria-label="All stops ${pc(f.all)}; slow ${pc(f.groups[0])}; middle ${pc(f.groups[1])}; fast ${pc(f.groups[2])}">${bar(24,f.all,"All stops")}${bar(70,f.groups[0],"1.5 to 2 m/s")}${bar(116,f.groups[1],"2 to 2.5 m/s")}${bar(162,f.groups[2],"2.5 to 3 m/s")}${mark(180)}</svg><p class="mut">Share of stops within the bound. Dashed line: the stated 90%. The cart itself would not notice any difference.</p>`}
+function days(){W=roomFor("days",400);const d=daysAt(D,+$("d").value);$("dv").textContent=`${d.days} × ${d.stops} stop${d.stops>1?"s":""}`;$("d").setAttribute("aria-valuetext",d.days+" days");
+ const row=(y,s,l,c)=>`<text class="h" x="4" y="${y-14}">${l}</text><line x1="${X(s.q05)}" x2="${X(s.q95)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="6"/><circle cx="${X(s.mean)}" cy="${y}" r="7" fill="var(--bg)" stroke="${c}" stroke-width="3"/><text x="${W-48}" y="${y+5}">${pc(s.mean)}</text>`,o=d.one_per_day;
+ $("days").innerHTML=`<svg viewBox="0 0 ${W} 122" style="max-width:560px" role="img" aria-label="All stops: average ${pc(d.pooled.mean)}, from ${pc(d.pooled.q05)} to ${pc(d.pooled.q95)}">${mark(106)}${row(38,d.pooled,"All 100 stops","var(--bad)")}${o?row(90,o,"One random stop per day","var(--ok)"):'<text class="m h" x="4" y="84">One stop per day: needs at least 9 days</text>'}<text class="m" x="4" y="119">0%</text><text class="m h" x="${W-56}" y="119" text-anchor="end">100%</text></svg>
+ <p>With all 100 stops, <b>${pc(d.pooled.below80)}</b> of calibrated carts have bounds that hold less than 80% of the time.${o?` With one stop per day it is <b>${pc(o.below80)}</b>.`:""}</p>`}
+$("l").oninput=$("k").onchange=stops;$("g").oninput=$("m").onchange=floor;$("d").oninput=days;stops();floor();days();onRedraw(()=>{stops();floor();days()});
+</script></body></html>

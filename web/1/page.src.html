@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Robot That Was Sure | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{display:block;width:230px;max-width:100%;margin-top:8px;accent-color:var(--ok)}
+.say{font-size:1.15rem;margin:.2em 0}.chk label{color:var(--ink);font-size:1rem}
+#map{cursor:crosshair}.big{font-size:1.3rem}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 1</p>
+<h1>The robot that was sure</h1>
+<p>Put the cart somewhere, ask it whether it can stop, and find out.</p>
+
+<section><h2>1. Drive the cart</h2>
+<p>The cart learned how well it brakes from 60 stops, all below <span id="rec">2.2</span> m/s.</p>
+<div class="row"><label>Distance to the wall: <b id="dv"></b><input type="range" id="d" min="0.05" max="3" step="0.01" value="1.57"></label>
+<label>Speed: <b id="vv"></b><input type="range" id="v" min="0.1" max="4" step="0.01" value="3.6"></label></div>
+<div class="out"><p class="say" id="says" aria-live="polite"></p><div id="track"></div><div class="row"><button class="p" id="go">Brake</button></div><p id="truth" aria-live="polite"></p></div></section>
+
+<section><h2>2. The whole map</h2>
+<div class="row"><button id="show">Show the truth for every state</button></div>
+<div class="out" id="mapbox" hidden><div id="map"></div>
+<p id="area" aria-live="polite"></p>
+<p class="mut">Solid line: the true edge. Dashed line: the edge the cart believes in. Hatched: it believes it can stop, and it cannot. Tap the map to move the cart.</p>
+<div class="row"><label>Fastest recorded stop: <b id="tv"></b><input type="range" id="fast" min="1" max="4" step="0.1" value="2.2"></label><button id="again">Record 60 new stops</button></div></div></section>
+
+<section><h2>3. Write your own rubric</h2>
+<p>200 trials. The cart starts 4 m from the wall and should stop between 5 and 30 cm from it, within 5 seconds. You decide what counts as a failure.</p>
+<div class="row"><label>The cart brakes<select id="who" style="width:210px"><option value="0.1">late (10 cm to spare)</option><option value="0.4">early (40 cm to spare)</option></select></label><button id="fresh">Run 200 new trials</button></div>
+<div class="chk"><label><input type="checkbox" id="k0" checked>It touches the wall</label><label><input type="checkbox" id="k1">It stops less than 5 cm away</label><label><input type="checkbox" id="k3">It stops more than 30 cm away</label><label><input type="checkbox" id="k4">It takes longer than 5 seconds</label></div>
+<div class="out" aria-live="polite"><p class="big" id="rate"></p><div id="bars"></div></div></section>
+<p class="mut">The cart is simulated, using the same equations as the book's lab. In part 1 the floor is an ordinary one. Nothing leaves this page.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+const $=i=>document.getElementById(i),pc=x=>x===0?"0%":x<.0005?"under 0.1%":(100*x).toFixed(1)+"%",edge=[];for(let v=0;v<=4.001;v+=.05)edge.push([trueStop(v),v]);
+let data=@@DATA@@,line=fitLine(data.v,data.y),timer=0,shown=false;const cm=x=>(100*Math.abs(x)).toFixed(0)+" cm";
+let now;function track(p){now=p;const W=roomFor("track",520),X=d=>W-50-Math.max(d,0)*(W-85)/3,d=p[0],x=X(d);return `<svg viewBox="0 0 ${W} 92" role="img" aria-label="The cart is ${Math.max(d,0).toFixed(2)} metres from the wall, moving at ${p[1].toFixed(1)} metres per second"><rect x="${W-50}" y="8" width="26" height="62" fill="var(--line)" stroke="var(--mut)"/><line x1="10" x2="${W-50}" y1="70" y2="70" stroke="var(--mut)"/>${[0,1,2,3].map(t=>`<text class="m" x="${X(t)}" y="87" text-anchor="middle">${t} m</text>`).join("")}<g transform="translate(${x-34} 0)"><rect y="36" width="34" height="22" rx="3" fill="${d<0?"var(--bad)":"var(--ok)"}"/><circle cx="8" cy="63" r="6" fill="var(--ink)"/><circle cx="26" cy="63" r="6" fill="var(--ink)"/></g><text x="${Math.max(x-17,30)}" y="26" text-anchor="middle">${d<0?"crash":p[1].toFixed(1)+" m/s"}</text></svg>`}
+function state(){return[+$("d").value,+$("v").value]}
+function ask(){cancelAnimationFrame(timer);const[d,v]=state(),b=believedStop(line,v),spare=d-b;$("dv").textContent=d.toFixed(2)+" m";$("vv").textContent=v.toFixed(2)+" m/s";
+ $("says").innerHTML=spare>=0?`The cart says: <b>&ldquo;Yes, I can stop. I need ${b.toFixed(2)} m, so I have ${cm(spare)} to spare.&rdquo;</b>`:`The cart says: <b>&ldquo;No, I cannot promise to stop. I need ${b.toFixed(2)} m.&rdquo;</b>`;$("track").innerHTML=track([d,v]);$("truth").textContent="Is it right?";if(shown)map()}
+$("d").oninput=$("v").oninput=ask;
+$("go").onclick=()=>{ask();const[d,v]=state(),p=brakeNow(d,v,0),e=p[p.length-1],w=trueStop(v),kind=verdict(line,d,v),t0=performance.now();
+ const end=()=>{$("track").innerHTML=track(e);$("truth").innerHTML=(e[0]<0?`<b>It hit the wall at ${e[1].toFixed(1)} m/s.</b> `:`<b>It stopped ${cm(e[0])} from the wall.</b> `)+`In truth it needs ${w.toFixed(2)} m to be sure of stopping on every floor it may meet. `+({"safe":"The cart was right: this state is safe.","false-safe":`This state is <b>false-safe</b>: the cart was sure, and wrong.${e[0]>=0?" An ordinary floor saved it this time.":""}`,"false-unsafe":"This state is <b>false-unsafe</b>: the cart could have stopped on any floor.","too late":`The cart was right: it could not be sure of stopping.${e[0]>=0?" An ordinary floor was kind to it.":""}`})[kind]};
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return end();const tick=()=>{const k=Math.floor((performance.now()-t0)/20);if(k>=p.length)return end();$("track").innerHTML=track(p[k]);timer=requestAnimationFrame(tick)};tick()};
+function map(){const W=roomFor("map",510),K=(W-60)/3,X=d=>40+Math.min(d,3)*K,Y=v=>14+(4-v)*62,bel=edge.map(q=>[believedStop(line,q[1]),q[1]]),L=a=>a.map((q,i)=>(i?"L":"M")+X(q[0]).toFixed(1)+" "+Y(q[1]).toFixed(1)).join("");let bad="",tim="";
+ for(let i=0;i<edge.length-1;i++){const q=(a,b)=>`M${X(a[i][0])} ${Y(a[i][1])}L${X(b[i][0])} ${Y(b[i][1])}L${X(b[i+1][0])} ${Y(b[i+1][1])}L${X(a[i+1][0])} ${Y(a[i+1][1])}Z`,g=edge[i+1][0]-bel[i+1][0];if(g>.004)bad+=q(bel,edge);else if(g<-.004)tim+=q(edge,bel)}
+ const[d,v]=state(),[a,b]=areas(line),top_=+$("fast").value;
+ $("map").innerHTML=`<svg viewBox="0 0 ${W} 300" role="img" aria-label="Map of distance and speed. False-safe area ${pc(a)}, false-unsafe area ${pc(b)}."><defs><pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--bg)"/><rect width="3.5" height="7" fill="var(--bad)"/></pattern><pattern id="o" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--bg)"/><circle cx="2" cy="2" r="1.3" fill="var(--mut)"/></pattern></defs><rect x="40" y="14" width="${3*K}" height="248" fill="var(--bg)"/><path d="${L(edge)}L${X(3)} ${Y(4)}L${X(3)} ${Y(0)}Z" fill="var(--ok)" opacity=".2"/><path d="${bad}" fill="url(#h)"/><path d="${tim}" fill="url(#o)"/><path d="${L(edge)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="${L(bel)}" fill="none" stroke="var(--bad)" stroke-width="2.5" stroke-dasharray="7 4"/><line x1="40" x2="${X(3)}" y1="${Y(top_)}" y2="${Y(top_)}" stroke="var(--mut)" stroke-dasharray="2 3"/><text class="m" x="${X(3)-4}" y="${Y(top_)+(top_>3.8?15:-5)}" text-anchor="end">fastest recorded stop</text>`+
+ [0,1,2,3].map(t=>`<text class="m" x="${X(t)}" y="279" text-anchor="middle">${t}</text>`).join("")+[0,1,2,3,4].map(t=>`<text class="m" x="32" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join("")+`<text class="m" x="${X(1.5)}" y="296" text-anchor="middle">Distance to the wall (m)</text><text class="m" transform="translate(13 138) rotate(-90)" text-anchor="middle">Speed (m/s)</text><circle cx="${X(d)}" cy="${Y(v)}" r="7" fill="var(--ink)" stroke="var(--bg)" stroke-width="2.5"/></svg>`;
+ $("area").innerHTML=`<b>False-safe: ${pc(a)}</b> of the map. False-unsafe: ${pc(b)}. The cart is the dot.`;$("tv").textContent=top_.toFixed(1)+" m/s"}
+$("show").onclick=()=>{shown=!shown;$("mapbox").hidden=!shown;$("show").textContent=shown?"Hide the map":"Show the truth for every state";if(shown)map()};
+$("map").onclick=ev=>{const s=$("map").querySelector("svg").getBoundingClientRect(),W=roomFor("map",510),x=(ev.clientX-s.left)*W/s.width,y=(ev.clientY-s.top)*300/s.height;$("d").value=(x-40)/(W-60)*3;$("v").value=4-(y-14)/62;ask()};
+$("again").onclick=$("fast").oninput=()=>{data=record(+$("fast").value);line=fitLine(data.v,data.y);$("rec").textContent=(+$("fast").value).toFixed(1);ask();judge()};
+const names=["Touched the wall","Stopped under 5 cm away","On target","Stopped over 30 cm away","Out of time"];let runs=[];
+function fresh(){runs=Array.from({length:200},()=>[.6+3.4*Math.random(),.05*normal(),Math.random()-.5]);judge()}
+function judge(){const m=+$("who").value,n=[0,0,0,0,0];for(const r of runs)n[outcome(trial(line,m,...r))]++;const f=[0,1,3,4].reduce((a,k)=>a+($("k"+k).checked?n[k]:0),0);
+ $("rate").innerHTML=`<b>${f} failure${f===1?"":"s"} in 200 trials: ${(f/2).toFixed(1)}%</b>`;
+ $("bars").innerHTML=`<table><tr><th>What happened</th><th>Trials</th><th>By your rubric</th></tr>${names.map((q,k)=>`<tr><td>${q}</td><td>${n[k]}</td><td>${k!==2&&$("k"+k).checked?"failure":"not a failure"}</td></tr>`).join("")}</table><p class="mut">${n[2]} of 200 did the job as set. Change the rubric or the cart: the 200 situations stay the same.</p>`}
+for(const i of ["k0","k1","k3","k4","who"])$(i).oninput=judge;$("fresh").onclick=fresh;ask();fresh();onRedraw(()=>{$("track").innerHTML=track(now);if(shown)map()});
+</script></body></html>

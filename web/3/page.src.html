@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is Policy A Better Than B? | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{width:min(420px,100%);display:block;margin-top:8px;accent-color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;max-width:520px;margin:12px 0}
+.t{aspect-ratio:1;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif}
+.t.p{background:var(--bad);color:#111;border-color:var(--bad)}.t.b{outline:3px solid var(--ok);outline-offset:-3px}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 3</p>
+<h1>Is policy A better than B?</h1>
+<p>See how luck picks winners, how big a test must be, and what happens when you train again.</p>
+
+<section><h2>1. A hundred teams, no real difference</h2>
+<p>Each square is a team comparing the same two policies, B and C, which fail <b>equally often</b>. Any winner is false. Add pairs of trials and watch.</p>
+<label for="n">Pairs tested so far: <b id="nv"></b><input type="range" id="n" min="0" max="39" value="0"></label>
+<div class="grid" id="grid" role="img" aria-live="off"></div>
+<div class="out" id="peek" aria-live="polite"></div></section>
+
+<section><h2>2. What can your test find?</h2>
+<p>Policy B hits the wall in <b id="pb"></b> of trials. Policy A brakes earlier. Choose how much earlier, and how many trials each policy gets.</p>
+<div class="row"><label>A brakes earlier by<select id="cm"><option value="2">2 cm</option><option value="5" selected>5 cm</option><option value="8">8 cm</option><option value="12">12 cm</option></select></label>
+<label for="m">Trials of each policy: <b id="mv"></b><input type="range" id="m" min="0" max="12" value="3"></label></div>
+<div class="out" id="pow" aria-live="polite"></div></section>
+
+<section><h2>3. Train it again</h2>
+<p>Train two methods once each, on ten new demonstrations, then compare the two policies with unlimited testing. Which method looks better?</p>
+<div class="row"><label>Compare the curve method with<select id="o"><option value="physics" selected>physics shape</option><option value="early">earlier demonstrator</option></select></label>
+<button class="p" id="tr">Train both once</button><button id="tr50">Do it 50 times</button></div>
+<div class="out" id="train" aria-live="polite"><p class="mut">Press &ldquo;Train both once&rdquo;.</p></div></section>
+<p class="mut">Everything here replays results computed by the book's lab with a simulated cart.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+const D=@@DATA@@,$=i=>document.getElementById(i),pc=(x,d=0)=>x>0&&x<.005&&!d?"under 1%":(100*x).toFixed(d)+"%";
+function peek(){const i=+$("n").value,T=teams(D,i),n=D.step[i];$("nv").textContent=n;$("n").setAttribute("aria-valuetext",n+" pairs");
+ const p=count(T,"peek"),b=count(T,"bet"),o=count(T,"once");
+ $("grid").innerHTML=T.map((t,k)=>`<span class="t${t.peek?" p":""}${t.bet?" b":""}" title="Team ${k+1}: only C failed ${t.n10}, only B failed ${t.n01}">${t.peek?"!":""}</span>`).join("");
+ $("grid").setAttribute("aria-label",`${p} of 100 teams have declared a false winner by checking after every pair; ${b} by the betting test.`);
+ $("peek").innerHTML=`<table><tr><th>How the team decides</th><th>False winners so far</th><th>Expected</th></tr>
+ <tr><td><b>!</b> Exact test after every pair, stop when p &lt; 0.05</td><td>${p} of 100</td><td>${pc(D.expected.peek[i])}</td></tr>
+ <tr><td>Exact test once, at ${n} pairs</td><td>${o} of 100</td><td>at most 5%</td></tr>
+ <tr><td>Blue outline: betting test after every pair</td><td>${b} of 100</td><td>${pc(D.expected.bet[i])}</td></tr></table>`}
+let W=400;
+function bar(y,v,c,l){return `<text x="4" y="${y-7}">${l}</text><rect x="4" y="${y}" width="${W-60}" height="14" rx="3" fill="var(--line)"/><rect x="4" y="${y}" width="${(W-60)*v}" height="14" rx="3" fill="${c}"/><text x="${W-48}" y="${y+12}">${(100*v).toFixed(0)}%</text>`}
+function pow(){W=roomFor("pow",400);const i=+$("m").value,r=powerAt(D,$("cm").value,i);$("mv").textContent=r.n;$("m").setAttribute("aria-valuetext",r.n+" trials");
+ $("pow").innerHTML=`<p>A fails <b>${pc(r.pa,1)}</b>, B fails <b>${pc(r.pb,1)}</b>. Chance that an exact 5% test finds A better:</p>
+ <svg viewBox="0 0 ${W} 98" style="max-width:560px" role="img" aria-label="Separate days ${pc(r.separate[0])}, paired trials ${pc(r.paired[0])}">${bar(24,r.separate[0],"var(--bad)","Separate days")}${bar(72,r.paired[0],"var(--ok)","Paired: same day, same start speed")}</svg>
+ <p class="mut">${r.paired[0]<.5?"More likely than not, the paired test would miss a difference that is really there.":r.paired[0]<.8?"Better than a coin toss, but below the usual target of 80%.":"The paired test passes the usual target of 80%."}</p>`}
+let S;const nm={physics:"physics shape",early:"earlier demonstrator"};
+function reset(){S={n:0,c:0,last:null};$("train").innerHTML='<p class="mut">Press &ldquo;Train both once&rdquo;.</p>'}
+function train(k){const o=$("o").value;for(let i=0;i<k;i++){const r=draw(D,o);S.last=r;S.n++;S.c+=r[0]<r[1]}
+ const [a,b]=S.last,w=roomFor("train",400),x=v=>20+Math.min(v,.2)*5*(w-40);
+ $("train").innerHTML=`<p>This time: curve fails <b>${pc(a,1)}</b>, ${nm[o]} fails <b>${pc(b,1)}</b>. The ${a<b?"curve method":nm[o]} looks better.</p>
+ <svg viewBox="0 0 ${w} 62" style="max-width:560px" role="img" aria-label="Curve ${pc(a,1)}, ${nm[o]} ${pc(b,1)}"><line x1="20" x2="${w-20}" y1="34" y2="34" stroke="var(--mut)"/>${[0,.05,.1,.15,.2].map(t=>`<text class="m" x="${x(t)}" y="56" text-anchor="middle">${t*100}%${t===.2?"+":""}</text>`).join("")}<rect x="${x(a)-7}" y="13" width="14" height="14" fill="var(--bad)"/><circle cx="${x(b)}" cy="20" r="7" fill="var(--ok)"/></svg>
+ <p class="mut">Square: curve. Circle: ${nm[o]}.</p>
+ <p>The curve method has looked better in <b>${S.c} of ${S.n}</b> ${S.n===1?"try":"tries"}. Over all pairings of 1000 training runs it does so ${pc(D.flip[o],1)} of the time, yet it is the worse method: ${pc(D.means.curve,1)} on average against ${pc(D.means[o],1)}.</p>`}
+$("pb").textContent=pc(D.pb,1);$("n").oninput=peek;$("cm").onchange=$("m").oninput=pow;$("o").onchange=reset;$("tr").onclick=()=>train(1);$("tr50").onclick=()=>train(50);peek();pow();reset();onRedraw(()=>{pow();if(S.n)train(0)});
+</script></body></html>

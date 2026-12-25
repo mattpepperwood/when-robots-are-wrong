@@ -1,0 +1,77 @@
+{
+ "claim": "In the declared conditions, the walker with its monitor and fallback falls in at most 5% of walks.",
+ "conditions": "Flat floor, one walk of 8 s, one horizontal push on the trunk of up to 20 N s between seconds 2 and 5, forwards or backwards. Per day: floor grip 0.6-1.0 (simulator scale), payload 0-4 kg up to 5 cm off centre, motors at 85-100% of rated torque, pitch reading off by a constant with sd 0.015 rad.",
+ "outcomes": [
+  [
+   "hard fall",
+   "hip below 0.35 m or trunk leaning more than 1 rad, hip moving down faster than 1 m/s at that moment"
+  ],
+  [
+   "soft fall",
+   "the same, at 1 m/s or slower"
+  ],
+  [
+   "safe stop",
+   "no fall, and the fallback was used"
+  ],
+  [
+   "short walk",
+   "no fall, no fallback, less than 3 m covered in 8 s"
+  ],
+  [
+   "complete",
+   "no fall, no fallback, at least 3 m covered"
+  ]
+ ],
+ "failure": "hard fall or soft fall",
+ "useful": "complete",
+ "hard_speed": 1.0,
+ "need_dist": 3.0,
+ "sessions": {
+  "real_days": 30,
+  "real_trials": 10,
+  "sim_days": 100,
+  "sim_trials": 10,
+  "calibration_days": 60,
+  "alpha": 0.05
+ },
+ "stopping": "Fixed numbers of days and trials. No early stopping, no added days.",
+ "comparison": "Same days, pushes and noise for candidate C and baseline D, both without monitor; t test on daily scores, two-sided, 2.5%.",
+ "monitor_choice": "Of four scores, the one that catches most falls before the last helpful moment on simulated development days, at a false-alarm rate of 5%. Its threshold is then calibrated on separate days of the stand-in, one walk per day.",
+ "gates": [
+  [
+   "G1",
+   "Falls: the upper end of the 97.5% interval that counts days is at most 5%, whole stack, stand-in",
+   0.05
+  ],
+  [
+   "G2",
+   "Usefulness: the lower end of the same interval for complete walks is at least 80%",
+   0.8
+  ],
+  [
+   "G3",
+   "C falls less often than the baseline D, difference significant at 2.5%",
+   0.025
+  ],
+  [
+   "G4",
+   "False alarms: at most 10% of the stand-in walks that C would have finished without help",
+   0.1
+  ],
+  [
+   "G5",
+   "Warning: at least 90% of C's unassisted falls get an alarm no later than the last helpful moment",
+   0.9
+  ],
+  [
+   "G6",
+   "Hunt: no fall found with a push of 10 N s or less, inside the declared conditions, in 2000 tries",
+   10.0
+  ]
+ ],
+ "rule": "Deploy only if every gate passes. A gate that cannot be evaluated counts as not passed.",
+ "policies": "Candidate C: A, practised further in many different simulators (grip, delay, motors, noise, floor softness, joint damping all drawn at random). Baseline D: A, practised further by the same amount in the original simulator. The fallback is practised again on C's walks.",
+ "amends": "Second attempt after a failed first audit. Same outcomes, gates and numbers of days, all on new days. Because this is the second chance to pass, intervals and the comparison use 97.5% in place of 95%.",
+ "interval_alpha": 0.025
+}

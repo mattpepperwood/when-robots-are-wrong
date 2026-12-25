@@ -1,0 +1,17 @@
+{
+ "command": "python ch10/run.py",
+ "seed": 20261010,
+ "seconds": 60.8,
+ "finished_utc": "2026-12-22T06:45:41.462234+00:00",
+ "python": "3.12.10",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "source_sha256": {
+  "ch10/run.py": "69b7da1a380f22f7dd20002ba5fe7d57d7a4add9ae6ce9f38504dd3293ca6b1e",
+  "rwr/learned_brake.py": "d19d4b49be2b4ee256f6f5c6c2cecfbf466a2b27026f2949099d11bbfa5a0bd3",
+  "rwr/safeset.py": "9f5c68e3b54d41018a70a56830ac5f535d7964856482720c48ce48bf2b39055b",
+  "rwr/ensemble.py": "6d25aaa0b745866af01be2bc0735dd275046dcddb95e63c423d6664f76acde54"
+ },
+ "results_sha256": "844d1295266fe440fdcb75b7cc9b847212e6da612e441c2203c39a1efc526d33"
+}

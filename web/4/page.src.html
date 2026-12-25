@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulation as Evidence | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{width:min(420px,100%);display:block;margin-top:8px;accent-color:var(--ok)}select{width:auto;max-width:100%}.row label{flex:1 1 200px}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 4</p>
+<h1>Simulation as evidence</h1>
+<p>Move a simulated world towards a less friendly one, and see which conclusions survive.</p>
+
+<section><h2>1. Three policies, many worlds</h2>
+<p>A and B brake earlier when the cart is faster. F always brakes 80 cm from the wall. The small upright marks show the team's simulator.</p>
+<div class="row"><label for="g">Average grip: <b id="gv"></b><input type="range" id="g" min="0" max="5" value="1"></label>
+<label for="d">Braking delay: <b id="dv"></b><input type="range" id="d" min="0" max="5" value="0"></label>
+<label for="s">Sensor error: <b id="sv"></b><input type="range" id="s" min="0" max="5" value="2"></label></div>
+<div class="row"><button id="sim">The simulator</button><button class="p" id="floor">Close to the stand-in floor</button></div>
+<div class="out" id="rates" aria-live="polite"></div></section>
+
+<section><h2>2. Real trials with help from a simulator</h2>
+<p>Estimate policy B's failure rate on the floor, which is <b id="p"></b>. Choose the number of real trials and the simulator that helps.</p>
+<div class="row"><label for="n">Real trials: <b id="nv"></b><input type="range" id="n" min="0" max="3" value="2"></label>
+<label>Simulator<select id="k"><option value="tuned" selected>the team's simulator</option><option value="perfect">a perfect one</option><option value="useless_tuned">a useless one</option></select></label></div>
+<div class="out" id="comb" aria-live="polite"></div></section>
+
+<section><h2>3. Design for one world, or for many?</h2>
+<p>Policy B is made to brake earlier until it fails 5% of the time in simulation. Then it moves elsewhere.</p>
+<label>Test it in<select id="w"><option value="sim">the original simulator</option><option value="real" selected>the stand-in floor</option><option value="out">a world outside the ranges</option></select></label>
+<div class="out" id="tune" aria-live="polite"></div></section>
+<p class="mut">Everything here replays results computed by the book's lab. The &ldquo;floor&rdquo; is a second simulator that stands in for reality.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+let W=400;
+const D=@@DATA@@,$=i=>document.getElementById(i),pc=(x,d=0)=>(100*x).toFixed(d)+"%",X=v=>4+v*(W-60);
+const bar=(y,v,l,c,ref)=>`<text x="4" y="${y-7}">${l}</text><rect x="4" y="${y}" width="${W-60}" height="14" rx="3" fill="var(--line)"/><rect x="4" y="${y}" width="${(W-60)*v}" height="14" rx="3" fill="${c}"/>${ref==null?"":`<line x1="${X(ref)}" x2="${X(ref)}" y1="${y-4}" y2="${y+18}" stroke="var(--mut)" stroke-width="3"/>`}<text x="${W-50}" y="${y+12}">${pc(v)}</text>`;
+const A=D.axes,home=[A.grip.length-2,0,A.noise.indexOf(.05)];
+function show(){W=roomFor("rates",400);const i=5-$("g").value,j=+$("d").value,k=+$("s").value,r=rates(D,i,j,k),h=rates(D,...home),o=order(r),was=order(h);
+ $("gv").textContent=A.grip[i].toFixed(2);$("dv").textContent=Math.round(1000*A.delay[j])+" ms";$("sv").textContent=pc(A.noise[k]);
+ $("g").setAttribute("aria-valuetext",A.grip[i].toFixed(2));$("d").setAttribute("aria-valuetext",$("dv").textContent);$("s").setAttribute("aria-valuetext",$("sv").textContent);
+ $("rates").innerHTML=`<svg viewBox="0 0 ${W} 146" style="max-width:560px" role="img" aria-label="${POLICIES.map(p=>`Policy ${p} fails ${pc(r[p])}`).join("; ")}">${bar(24,r.A,"Policy A","var(--ok)",h.A)}${bar(72,r.B,"Policy B","var(--bad)",h.B)}${bar(120,r.F,"Policy F: fixed distance","var(--mut)",h.F)}</svg>
+ <p>Best to worst: <b>${o.join(", ")}</b>. ${o.join()===was.join()?"The simulator has the order right.":"<b>The order has changed.</b> The simulator says "+was.join(", ")+"."}</p>`}
+function comb(){W=roomFor("comb",400);const kind=$("k").value,c=interval(D,+$("n").value,kind);$("nv").textContent=c.n;$("n").setAttribute("aria-valuetext",c.n+" real trials");
+ const row=(y,d,l,col)=>{const a=Math.max(0,D.p-d.width/2),b=Math.min(1,D.p+d.width/2);return `<text class="h" x="4" y="${y-14}">${l}</text><line x1="${X(a)}" x2="${X(b)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="7"/><line x1="${X(D.p)}" x2="${X(D.p)}" y1="${y-8}" y2="${y+8}" stroke="var(--ink)" stroke-width="2"/><text x="${W-50}" y="${y+5}">${(100*d.width).toFixed(0)} pts</text>`};
+ $("comb").innerHTML=`<svg viewBox="0 0 ${W} 122" style="max-width:560px" role="img" aria-label="Average width: real trials alone ${(100*c.wilson.width).toFixed(0)} points, combined ${(100*c.mine.width).toFixed(0)} points"><line x1="${X(D.p)}" x2="${X(D.p)}" y1="26" y2="98" stroke="var(--ink)" stroke-width="2" stroke-dasharray="3 3"/>${row(36,c.wilson,"Real trials alone","var(--mut)")}${row(86,c.mine,"Combined with 10 000 simulated trials","var(--ok)")}<text class="m" x="4" y="118">0%</text><text class="m" x="${W-56}" y="118" text-anchor="end">100%</text></svg>
+ <table><tr><th>Method</th><th>Average width</th><th>Contains the truth</th></tr><tr><td>Real trials alone</td><td>${(100*c.wilson.width).toFixed(1)}</td><td>${pc(c.wilson.value,1)}</td></tr><tr><td>Combined, corrected</td><td>${(100*c.mine.width).toFixed(1)}</td><td>${pc(c.mine.value,1)}</td></tr><tr><td>All trials in one pot</td><td>${(100*c.pooled.width).toFixed(1)}</td><td>${pc(c.pooled.value,1)}</td></tr></table>
+ <p class="mut">Widths in percentage points. Bars show the average width, centred on the truth. The target is 95%.${c.mine.value<.93?" <b>With so few real trials the combined interval contains the truth too rarely"+(c.mine.width>=c.wilson.width?", and is no narrower":"")+".</b>":""}</p>`}
+function tune(){W=roomFor("tune",400);const w=$("w").value,a=D.tune.nominal,b=D.tune.random;
+ $("tune").innerHTML=`<svg viewBox="0 0 ${W} 98" style="max-width:560px" role="img" aria-label="Tuned in one simulator ${pc(a[w])}; tuned in 300 simulators ${pc(b[w])}">${bar(24,a[w],`Tuned in one simulator: ${a.cm.toFixed(0)} cm earlier`,"var(--bad)",.05)}${bar(72,b[w],`Tuned in 300 simulators: ${b.cm.toFixed(0)} cm earlier`,"var(--ok)",.05)}</svg><p class="mut">Bars show the failure rate, and labels how much earlier the policy now brakes. The small mark is the 5% target.</p>`}
+const set=(g,d,s)=>{$("g").value=5-g;$("d").value=d;$("s").value=s;show()};
+$("g").oninput=$("d").oninput=$("s").oninput=show;$("sim").onclick=()=>set(...home);$("floor").onclick=()=>set(A.grip.indexOf(.46),A.delay.indexOf(.03),A.noise.indexOf(.07));
+$("n").oninput=$("k").onchange=comb;$("w").onchange=tune;$("p").textContent=pc(D.p);set(...home);comb();tune();onRedraw(()=>{show();comb();tune()});
+</script></body></html>

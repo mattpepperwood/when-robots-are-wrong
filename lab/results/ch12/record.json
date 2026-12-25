@@ -1,0 +1,26 @@
+{
+ "command": "python ch12/run.py",
+ "seed": 20261244,
+ "seconds": 238.8,
+ "finished_utc": "2026-12-22T17:52:47.501287+00:00",
+ "python": "3.12.10",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "source_sha256": {
+  "ch12/run.py": "07c7a9d59688d4556b6c9ca31d587c07dcbc91ac490eb8e7c8ccd363ec2b22b4",
+  "ch12/watch.py": "2285bd6611cc1ee0d3636a9b1222130f6b1dd6718bb993dfb8373afacabe09f0",
+  "ch12/protocol.json": "e0452943e614e3ad46b7c5e7df1d8d6a08a563dae23f67ace10e2eb49f9cc24a",
+  "ch12/protocol2.json": "a317f1c680bfafc702b0e02a9644e59bfedb26f55dc3403a7db89e0c9ca9478e",
+  "rwr/walker.py": "78724ff49fb79f9572045abaaab2a158c9b2996232b173bcb9c8feb8a400e6d4",
+  "rwr/ensemble.py": "6d25aaa0b745866af01be2bc0735dd275046dcddb95e63c423d6664f76acde54",
+  "rwr/conformal.py": "2ba7136747bc7b82bd808510f125f5e2ed8b5009897230ac77a526a67957b89b",
+  "rwr/intervals.py": "52dd6d6addb0623afa15f9a10c511255ff81e4cd395566e4c182f00474297095",
+  "rwr/predpower.py": "f055a456e97540f730826f5507db35151972d15b14fa36183d8ae2d6f20c2d7e",
+  "results/ch12/policies.json": "f47691fbdedc78fa03400155147f760410839bf2e2f9fc45ac98b7387d60a924",
+  "results/ch12/policies2.json": "9db614a58a093ecdbae4b97b08240c4e810127ec7fed3a49dbced71a10a97429",
+  "results/ch12/audit1.json": "73e36ff5463fde744f792e0604981d30cdd18200385411f2fe804dd016317a23",
+  "results/ch12/repeat.json": "3f61dacd35d395939306b2dff2d61d77b2be604f01de6c3cac6afde0c2e20936"
+ },
+ "results_sha256": "fa108cc20fa4d4b7ae6cd3265960d29902ada9a65c07b7c121890989259d7ca5"
+}

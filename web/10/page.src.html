@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When the Model Is Learned | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{display:block;width:230px;max-width:100%;margin-top:8px;accent-color:var(--ok)}select{width:190px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px}.big{font-size:1.15rem}
+td:first-child{white-space:nowrap}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 10</p>
+<h1>When the model is learned</h1>
+<p>The cart learned how well it brakes from 60 readings, all below 2.2 m/s. Its map of safe states is only as good as that model.</p>
+
+<section><h2>1. Set the margin</h2>
+<p>Choose a data set, a training seed and a margin. The margin is taken off the braking the cart expects.</p>
+<div class="row"><label>Readings (data draw)<select id="draw"><option value="0">Data set 1</option><option value="1">Data set 2</option><option value="2">Data set 3</option><option value="3">Data set 4</option><option value="4">Data set 5</option><option value="5">Data set 6</option></select></label>
+<label>Training seed<select id="seed"><option value="0">Seed 1</option><option value="1">Seed 2</option><option value="2">Seed 3</option><option value="3">Seed 4</option><option value="4">Seed 5</option><option value="5">Seed 6</option></select></label>
+<label>Kind of margin<select id="kind"><option value="sigma">ensemble's doubt</option><option value="distance">distance to the data</option><option value="flat">the same everywhere</option></select></label></div>
+<div class="row"><label><span id="what"></span>: <b id="val"></b><input type="range" id="rho" min="0" max="5" step="0.1" value="0"></label></div>
+<div class="out"><p class="big" id="res" aria-live="polite"></p><div class="two"><div id="map"></div><div id="model"></div></div>
+<p class="mut">On the map, solid line: the truth. Dashed line: what the cart believes. Hatched: called safe, but is not. Dots: called unsafe, but is safe.</p>
+<p class="mut">On the braking chart, solid line: the truth. Dotted line: predicted. Dashed line: predicted, less the margin. Dots: the readings.</p></div>
+<button id="all" style="margin-bottom:12px">Try this margin on all 36 models</button><div id="table" aria-live="polite"></div></section>
+
+<section><h2>2. Let it drive</h2>
+<p>The cart cruises towards the wall and brakes at the last moment its map allows. Each approach has its own small, random disturbance.</p>
+<div class="row"><label>Approach speed: <b id="sv"></b><input type="range" id="speed" min="0.5" max="4" step="0.1" value="3.6"></label><button class="p" id="go">Drive 100 times</button></div>
+<div class="out" id="drive" aria-live="polite"><p class="mut">Press &ldquo;Drive 100 times&rdquo;.</p></div></section>
+<p class="mut">The 36 models were fitted by the book's lab. The maps, the shares and the drives are computed on this page. The cart is simulated. Nothing leaves this page.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+let W=310;
+const A=@@DATA@@,$=i=>document.getElementById(i),pc=x=>x<.00005?"0%":x<.001?"under 0.1%":(100*x).toFixed(1)+"%",truth=fine(A.truth),trueStop=stopping(truth.map(b=>b-E));
+const near=A.draws.map(q=>distanceToData(q.v)),ones=new Float64Array(N).fill(1),X=d=>38+Math.min(d,3)*(W-49)/3,Y=v=>12+(4-v)*56,Xb=v=>34+v*(W-46)/4,Yb=b=>12+(8-b)*32;
+const off=(i,j,k)=>k==="sigma"?fine(A.sd[i][j]):k==="distance"?near[i]:ones,limit=k=>k==="sigma"?5:k==="distance"?5:3;
+function model(i,j){const k=$("kind").value,m=fine(A.mean[i][j]),t=off(i,j,k),b=assumed(m,t,+$("rho").value);return{m,t,b,s:stopping(b)}}
+const line=(f,n=N,step=4)=>{let p="";for(let i=0;i<n;i+=step)p+=(p?"L":"M")+f(i);return p};
+function draw(){W=roomFor("map",310);const i=+$("draw").value,j=+$("seed").value,k=$("kind").value,r=+$("rho").value,q=model(i,j),[fs,fu]=shares(q.s,trueStop);
+ $("what").textContent=k==="sigma"?"Standard deviations of disagreement":k==="distance"?"Braking taken off per m/s of distance":"Braking taken off everywhere, m/s²";$("val").textContent=r.toFixed(1);
+ $("res").innerHTML=`<b>False-safe: ${pc(fs)}</b> of the region. False-unsafe: <b>${pc(fu)}</b>.`;
+ const P=(s,i)=>X(Math.min(s[i],3)).toFixed(1)+" "+Y(i*STEP).toFixed(1);let bad="",tim="";
+ for(let n=0;n<N-1;n+=2){const a=Math.min(q.s[n],3),b=Math.min(trueStop[n],3),y=Y(n*STEP)-1.2;if(b-a>.004)bad+=`M${X(a).toFixed(1)} ${y.toFixed(1)}H${X(b).toFixed(1)}v1.3H${X(a).toFixed(1)}z`;if(a-b>.004)tim+=`M${X(b).toFixed(1)} ${y.toFixed(1)}H${X(a).toFixed(1)}v1.3H${X(b).toFixed(1)}z`}
+ $("map").innerHTML=`<svg viewBox="0 -12 ${W} 286" role="img" aria-label="Map of safe states. False-safe ${pc(fs)}, false-unsafe ${pc(fu)}."><defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)"/><rect width="3" height="6" fill="var(--bad)"/></pattern><pattern id="o" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="var(--mut)"/></pattern></defs><text x="38" y="2" style="font-size:12px">Map of safe states</text>
+ <rect x="38" y="12" width="${W-49}" height="224" fill="var(--bg)"/><path d="${line(n=>P(trueStop,n))}L${X(3)} ${Y(4)}L${X(3)} ${Y(0)}Z" fill="var(--ok)" opacity=".2"/><path d="${bad}" fill="url(#h)"/><path d="${tim}" fill="var(--bg)"/><path d="${tim}" fill="url(#o)"/><path d="${line(n=>P(trueStop,n))}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${line(n=>P(q.s,n))}" fill="none" stroke="var(--bad)" stroke-width="2.2" stroke-dasharray="6 4"/><line x1="38" x2="${X(3)}" y1="${Y(2.2)}" y2="${Y(2.2)}" stroke="var(--mut)" stroke-dasharray="2 3"/><text class="m" x="${X(3)-3}" y="${Y(2.2)-5}" text-anchor="end" style="font-size:12px">no readings above</text>`+
+ [0,1,2,3].map(t=>`<text class="m" x="${X(t)}" y="250" text-anchor="middle" style="font-size:12px">${t}</text>`).join("")+[0,1,2,3,4].map(t=>`<text class="m" x="32" y="${Y(t)+4}" text-anchor="end" style="font-size:12px">${t}</text>`).join("")+`<text class="m" x="${X(1.5)}" y="267" text-anchor="middle" style="font-size:12px">Distance to the wall (m)</text><text class="m" transform="translate(12 124) rotate(-90)" text-anchor="middle" style="font-size:12px">Speed (m/s)</text></svg>`;
+ const B=b=>Yb(Math.max(1,Math.min(8,b))).toFixed(1);
+ $("model").innerHTML=`<svg viewBox="0 -12 ${W} 286" role="img" aria-label="Braking against speed: readings, truth, prediction and prediction less the margin."><text x="34" y="2" style="font-size:12px">Braking (m/s²)</text><rect x="34" y="12" width="${W-46}" height="224" fill="var(--bg)"/>`+
+ A.draws[i].v.map((v,n)=>`<circle cx="${Xb(v).toFixed(1)}" cy="${B(A.draws[i].y[n])}" r="1.8" fill="var(--mut)"/>`).join("")+`<path d="${line(n=>Xb(n*STEP).toFixed(1)+" "+B(truth[n]))}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${line(n=>Xb(n*STEP).toFixed(1)+" "+B(q.m[n]))}" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5"/><path d="${line(n=>Xb(n*STEP).toFixed(1)+" "+B(q.m[n]-r*q.t[n]))}" fill="none" stroke="var(--bad)" stroke-width="2.2" stroke-dasharray="6 4"/>`+
+ [0,1,2,3,4].map(t=>`<text class="m" x="${Xb(t)}" y="250" text-anchor="middle" style="font-size:12px">${t}</text>`).join("")+[2,4,6,8].map(t=>`<text class="m" x="28" y="${Yb(t)+4}" text-anchor="end" style="font-size:12px">${t}</text>`).join("")+`<text class="m" x="${Xb(2)}" y="267" text-anchor="middle" style="font-size:12px">Speed (m/s)</text></svg>`}
+function changed(){draw();$("table").innerHTML="";$("drive").innerHTML='<p class="mut">Press &ldquo;Drive 100 times&rdquo;.</p>'}
+for(const i of ["draw","seed","rho"])$(i).oninput=changed;
+$("kind").oninput=()=>{const m=limit($("kind").value);$("rho").max=m;changed()};
+$("all").onclick=()=>{let a=0,b=0,w=0,z=0;const rows=A.draws.map((_,i)=>{const f=A.mean[i].map((_,j)=>shares(model(i,j).s,trueStop));f.forEach(q=>{a+=q[0]/36;b+=q[1]/36;w=Math.max(w,q[0]);z+=q[0]>.001});return `<tr><td>Data set ${i+1}</td><td>${pc(f.reduce((x,q)=>x+q[0],0)/6)}</td><td>${pc(Math.max(...f.map(q=>q[0])))}</td><td>${pc(f.reduce((x,q)=>x+q[1],0)/6)}</td></tr>`}).join("");
+ $("table").innerHTML=`<table><tr><th>Six seeds each</th><th>False-safe, mean</th><th>False-safe, worst</th><th>False-unsafe, mean</th></tr>${rows}<tr><td><b>All 36</b></td><td><b>${pc(a)}</b></td><td><b>${pc(w)}</b></td><td><b>${pc(b)}</b></td></tr></table><p>${z} of the 36 models still have a false-safe region above 0.1%.</p>`};
+$("speed").oninput=()=>{$("sv").textContent=(+$("speed").value).toFixed(1)+" m/s";$("drive").innerHTML='<p class="mut">Press &ldquo;Drive 100 times&rdquo;.</p>'};
+$("go").onclick=()=>{const v=+$("speed").value,s=model(+$("draw").value,+$("seed").value).s,need=s[Math.round(v/STEP)];
+ if(!(need<6)){$("drive").innerHTML="<p>With this margin the cart does not expect to be able to stop from this speed at all, so it would refuse to drive this fast.</p>";return}
+ let k=0,dots="";for(let i=0;i<100;i++){const c=approach(s,truth,v,Math.random()-.5)[0]<0;k+=c;dots+=`<span class="d${c?" x":""}"></span>`}
+ const t=trueStop[Math.round(v/STEP)];$("drive").innerHTML=`<div class="dots" aria-hidden="true">${dots}</div><p><b>${k} crash${k===1?"":"es"} in 100.</b> At ${v.toFixed(1)} m/s the cart believed it needed ${need.toFixed(2)} m. In the worst case it needs ${t.toFixed(2)} m.</p>`+(v<=2.2?'<p class="mut">There are readings at this speed. Try one where there are none.</p>':"")};
+$("sv").textContent="3.6 m/s";draw();onRedraw(draw);
+</script></body></html>

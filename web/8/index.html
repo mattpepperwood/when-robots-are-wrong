@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe Sets | When Robots Are Wrong</title>
+<style>
+:root{--bg:#fff;--ink:#1d2127;--mut:#5c6470;--line:#d9dde3;--card:#f5f7fa;--ok:#1F5FA8;--bad:#D9660A;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--ink:#e9ecf0;--mut:#a3abb7;--line:#343b46;--card:#1d222a;--ok:#4C8FD9;--bad:#D9660A;--on:#fff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:28px 18px 60px}h1{font-size:1.75rem;line-height:1.2;margin:.1em 0 .3em}h2{font-size:1.2rem;margin:2.2em 0 .4em}
+p{margin:.5em 0}.mut{color:var(--mut);font-size:.92rem}section{border-top:1px solid var(--line);margin-top:28px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin:14px 0}label{font-size:.9rem;color:var(--mut);display:block}
+input[type=number],input[type=text],select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mut);border-radius:6px;padding:8px 10px;min-height:42px;width:130px;display:block;margin-top:4px}input[type=text]{width:220px;max-width:100%}
+label input[type=range]{height:40px;margin-top:0}label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:40px}input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;accent-color:var(--ok)}
+button{font:inherit;min-height:42px;padding:9px 16px;border-radius:6px;border:1px solid var(--ok);background:var(--bg);color:var(--ink);cursor:pointer}button.p{background:#1F5FA8;border-color:#1F5FA8;color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+.out{background:var(--card);border-radius:8px;padding:14px 16px;margin:12px 0}svg{display:block;width:100%;height:auto}svg text{fill:var(--ink);font:13px system-ui,sans-serif}svg .m{fill:var(--mut)}svg .h{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin:12px 0}.day{border:1px solid var(--line);border-radius:6px;padding:6px;font-size:.75rem;color:var(--mut)}
+.dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}.d{width:9px;height:9px;border-radius:50%;background:var(--ok)}.d.x{background:none;position:relative}.d.x:before{content:"×";position:absolute;color:var(--bad);font:900 17px/9px sans-serif;left:-1px}
+table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line)}td:not(:first-child),th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+
+input[type=range]{display:block;width:210px;max-width:100%;margin-top:8px;accent-color:var(--ok)}canvas{display:block}#plot{max-width:560px}
+#map{touch-action:pan-y;cursor:crosshair;max-width:560px}.key b{font-weight:400;white-space:nowrap;margin-right:12px}.key i{display:inline-block;width:20px;height:14px;border:1px solid var(--mut);margin-right:6px;vertical-align:-2px;background:var(--bg)}
+:root{--k3:#bed4ee;--k1:#fff0e4;--k2:#eee;--dot:#787878}@media(prefers-color-scheme:dark){:root{--k3:#2d5482;--k1:#3c2819;--k2:#1d222a;--dot:#a0a0a0}}
+.key .k3{background:var(--k3)}.key .k1{background:repeating-linear-gradient(135deg,var(--bad) 0 3px,var(--k1) 3px 6px)}.key .k2{background:radial-gradient(var(--dot) 35%,var(--k2) 40%) 0 0/6px 6px}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 8</p>
+<h1>Safe sets</h1>
+<p>From where can the cart still stop, and can a computer find out without being told?</p>
+
+<section><h2>1. Can it still stop?</h2>
+<p>Choose where the cart is and how fast it is going, or tap the map. Then brake.</p>
+<div class="row"><label>Distance to the wall: <b id="dv"></b><input type="range" id="d" min="0" max="3" step="0.01" value="1.2"></label>
+<label>Speed: <b id="vv"></b><input type="range" id="v" min="0" max="4" step="0.01" value="3.6"></label>
+<label>Disturbance limit: <b id="ev"></b><input type="range" id="e" min="0" max="2.5" step="0.1" value="0.5"></label></div>
+<button class="p" id="go">Brake now</button>
+<div class="out"><div id="map"></div><p id="say" aria-live="polite"></p></div></section>
+
+<section><h2>2. Let the computer find the edge</h2>
+<p>The browser runs value iteration on a grid. The solid line is the true edge.</p>
+<div class="row"><label>Grid spacing<select id="cell"><option>0.2</option><option selected>0.1</option><option>0.05</option><option>0.025</option></select></label>
+<label>Between nodes, use<select id="rule" style="width:180px"><option value="nearest" selected>the nearest node</option><option value="linear">a weighted average</option><option value="worst">the worst corner</option></select></label>
+<label>Hold each decision<select id="hold"><option value="1" selected>0.01 s</option><option value="10">0.1 s</option><option value="20">0.2 s</option></select></label>
+<button class="p" id="run">Compute</button></div>
+<div class="out"><div id="plot"><canvas id="cv" role="img" aria-label="Map of the computed safe set"></canvas></div>
+<p class="mut key"><b><i class="k3"></i>safe, agreed</b> <b><i class="k1"></i>false-safe</b> <b><i class="k2"></i>false-unsafe</b> <b><i></i>unsafe, agreed</b></p>
+<p id="res" aria-live="polite"></p></div></section>
+<p class="mut">The cart is simulated, using the same equations as the book's lab. The limit in part 1 is also used in part 2. Nothing leaves this page.</p>
+</main><script>
+// Shared by the pages (placeholder FIT). Charts are drawn to the width they really have, so their text keeps its size on a phone.
+function roomFor(id, full) {                    // drawing width: the box's inner width in pixels, at most `full`
+  if (typeof getComputedStyle !== "function") return full;      // no browser: a page run by its test
+  const e = document.getElementById(id), s = getComputedStyle(e), w = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  return w > 0 ? Math.max(230, Math.min(full, Math.round(w))) : full;
+}
+function onRedraw(draw) {                       // call draw again when the width or the light or dark setting changes
+  if (typeof addEventListener !== "function") return;
+  let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; draw(); } });
+  matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
+}
+
+// Maths for the chapter 8 page. Tested against the Python lab in test.mjs.
+const DT = 0.01, B0 = 0.5 * 9.81, U_GO = 2, D_MAX = 3, V_MAX = 4, D_LO = -2;
+
+function stopConstant(v, b) {            // worst-case stopping distance, summed step by step in closed form
+  const dv = b * DT, n = Math.floor(v / dv + 1e-12);
+  return DT * (n * v - dv * n * (n + 1) / 2);
+}
+function drive(d, v, b) {                 // full braking with net deceleration b; every step until stop or wall
+  const path = [[d, v]];
+  while (v > 0 && d >= 0) { v = Math.max(v - b * DT, 0); d -= v * DT; path.push([d, v]); }
+  return path;
+}
+// How a point between nodes is read. q is a position in cells; up = true if larger is worse.
+function place(q, n, rule, up) {
+  q = Math.min(Math.max(q, 0), n - 1);
+  const r = Math.round(q); if (Math.abs(q - r) < 1e-9) q = r;
+  if (rule === "nearest") q = Math.floor(q + 0.5);
+  if (rule === "worst") q = up ? Math.ceil(q) : Math.floor(q);
+  const i = Math.min(Math.floor(q), n - 2); return [i, q - i];
+}
+function solve(cell, rule, hold, eMax) {
+  const nd = Math.round((D_MAX - D_LO) / cell) + 1, nv = Math.round(V_MAX / cell) + 1, n = nd * nv;
+  const moves = [];
+  for (const u of [-B0, 0, U_GO]) for (const e of [-eMax, eMax]) {
+    const at = new Int32Array(n), fd = new Float64Array(n), fv = new Float64Array(n);
+    for (let j = 0; j < nv; j++) {
+      let v = j * cell, back = 0; for (let k = 0; k < hold; k++) { v = Math.max(v + (u + e) * DT, 0); back += v * DT; }
+      const [b, g] = place(v / cell, nv, rule, true);
+      for (let i = 0; i < nd; i++) { const [a, f] = place(i - back / cell, nd, rule, false), k = i * nv + j; at[k] = a * nv + b; fd[k] = f; fv[k] = g; }
+    }
+    moves.push([at, fd, fv]);
+  }
+  let V = new Float64Array(n); for (let i = 0; i < nd; i++) V.fill(D_LO + i * cell, i * nv, (i + 1) * nv);
+  const margin = V.slice(); let sweeps = 0, change = 1;
+  while (change >= 1e-9 && sweeps < 5000) {
+    const W = new Float64Array(n); change = 0; sweeps++;
+    for (let k = 0; k < n; k++) {
+      let best = -Infinity;
+      for (let m = 0; m < 6; m += 2) {
+        let worst = Infinity;
+        for (let e = 0; e < 2; e++) {
+          const [at, fd, fv] = moves[m + e], a = at[k], f = fd[k], g = fv[k];
+          const x = (1 - f) * ((1 - g) * V[a] + g * V[a + 1]) + f * ((1 - g) * V[a + nv] + g * V[a + nv + 1]);
+          if (x < worst) worst = x;
+        }
+        if (worst > best) best = worst;
+      }
+      W[k] = Math.min(margin[k], best); change = Math.max(change, Math.abs(W[k] - V[k]));
+    }
+    V = W;
+  }
+  return { V, nd, nv, cell, rule, sweeps };
+}
+function read(S, d, v) {
+  const [a, f] = place((d - D_LO) / S.cell, S.nd, S.rule, false), [b, g] = place(v / S.cell, S.nv, S.rule, true), k = a * S.nv + b, V = S.V;
+  return (1 - f) * ((1 - g) * V[k] + g * V[k + 1]) + f * ((1 - g) * V[k + S.nv] + g * V[k + S.nv + 1]);
+}
+function compare(S, eMax, nd = 300, nv = 400) {       // verdict map and error shares on an even tiling of the region
+  const map = new Uint8Array(nd * nv); let fs = 0, fu = 0;
+  for (let j = 0; j < nv; j++) {
+    const v = (j + .5) * V_MAX / nv, need = stopConstant(v, B0 - eMax);
+    for (let i = 0; i < nd; i++) {
+      const d = (i + .5) * D_MAX / nd, truth = d >= need, says = read(S, d, v) >= 0;
+      map[j * nd + i] = (says ? 1 : 0) + (truth ? 2 : 0); if (says && !truth) fs++; if (!says && truth) fu++;   // 0 unsafe, 1 false-safe, 2 false-unsafe, 3 safe
+    }
+  }
+  return { map, nd, nv, fsv: fs / (nd * nv), fuv: fu / (nd * nv) };
+}
+function unsafeShare(eMax, n = 2000) { let a = 0; for (let j = 0; j < n; j++) a += Math.min(stopConstant((j + .5) * V_MAX / n, B0 - eMax), D_MAX); return a / n / D_MAX; }
+
+const $=i=>document.getElementById(i),X=d=>40+d*(W-60)/3,Y=v=>14+(4-v)*62,pc=x=>x===0?"0%":x<.0005?"under 0.05%":(100*x).toFixed(1)+"%";
+let W=510,found=null,path=null,timer=0;
+function draw(){W=roomFor("map",510);const d=+$("d").value,v=+$("v").value,e=+$("e").value,b=B0-e,need=stopConstant(v,b),safe=d>=need;
+ $("dv").textContent=d.toFixed(2)+" m";$("vv").textContent=v.toFixed(2)+" m/s";$("ev").textContent=e.toFixed(1)+" m/s²";
+ const edge=[];for(let s=0;s<=4.001;s+=.05){const q=stopConstant(s,b);if(q>3)break;edge.push([q,s])}
+ const L=a=>a.map((p,i)=>(i?"L":"M")+X(Math.max(p[0],0)).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(""),last=edge[edge.length-1],
+ area=L(edge)+(last[1]<3.99?"":`L${X(3)} ${Y(4)}`)+`L${X(3)} ${Y(last[1]<3.99?last[1]:4)}L${X(3)} ${Y(0)}Z`;
+ $("map").innerHTML=`<svg viewBox="0 0 ${W} 300" role="img" aria-label="Map of distance and speed. The chosen state is ${safe?"safe":"unsafe"}."><rect x="40" y="14" width="${W-60}" height="248" fill="var(--bg)"/><path d="${area}" fill="var(--ok)" opacity=".22"/><path d="${L(edge)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`+
+ [0,1,2,3].map(t=>`<text class="m" x="${X(t)}" y="279" text-anchor="middle">${t}</text>`).join("")+[0,1,2,3,4].map(t=>`<text class="m" x="32" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join("")+
+ `<text class="m" x="${X(1.5)}" y="296" text-anchor="middle">Distance to the wall (m)</text><text class="m" transform="translate(13 138) rotate(-90)" text-anchor="middle">Speed (m/s)</text><text x="${X(2.3)}" y="${Y(.6)}" text-anchor="middle">can still stop</text><text x="${X(.08)}" y="${Y(3.7)}">too late</text>`+
+ (path?`<path d="${L(path)}" fill="none" stroke="${safe?"var(--ok)":"var(--bad)"}" stroke-width="3" ${safe?"":'stroke-dasharray="7 4"'}/>`:"")+
+ (p=>safe?`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="7" fill="var(--ok)" stroke="var(--bg)" stroke-width="2"/>`:`<path d="M${X(p[0])-6} ${Y(p[1])-6}l12 12m0 -12l-12 12" stroke="var(--bad)" stroke-width="4"/>`)(path?[Math.max(path[path.length-1][0],0),path[path.length-1][1]]:[d,v])+`</svg>`;
+ $("say").innerHTML=b<=0?"":`In the worst case it needs <b>${need.toFixed(2)} m</b> to stop and has <b>${d.toFixed(2)} m</b>. The state is <b>${safe?"safe":"unsafe"}</b>. With this limit, ${pc(unsafeShare(e,400))} of the map is unsafe.`;}
+function reset(){cancelAnimationFrame(timer);path=null;draw()}
+for(const i of ["d","v","e"])$(i).oninput=reset;
+$("map").onclick=ev=>{const r=$("map").querySelector("svg").getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,y=(ev.clientY-r.top)*300/r.height;$("d").value=(x-40)/(W-60)*3;$("v").value=4-(y-14)/62;reset()};
+$("go").onclick=()=>{reset();const full=drive(+$("d").value,+$("v").value,B0-+$("e").value),end=full[full.length-1],t0=performance.now();
+ const done=()=>{path=full;draw();$("say").innerHTML+=" "+(end[0]<0?`<b>It hits the wall</b> at ${end[1].toFixed(1)} m/s after ${((full.length-1)*DT).toFixed(2)} s.`:`<b>It stops</b> ${(100*end[0]).toFixed(0)} cm from the wall.`)};
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches)return done();
+ const tick=()=>{const k=Math.floor((performance.now()-t0)/20)+1;if(k>=full.length)return done();path=full.slice(0,k);draw();timer=requestAnimationFrame(tick)};tick()};
+function paint(){if(!found)return;const {q,e}=found,w=roomFor("plot",560),r=Math.min(3,Math.max(1,devicePixelRatio||1)),pw=w-52,ph=Math.round(pw*.74),h=ph+54,cv=$("cv"),g=cv.getContext("2d"),st=getComputedStyle(document.documentElement);
+ const css=k=>st.getPropertyValue(k).trim(),rgb=k=>{const c=css(k).slice(1),f=c.length===3?[...c].map(x=>x+x).join(""):c;return[0,2,4].map(i=>parseInt(f.slice(i,i+2),16))},C={bg:rgb("--bg"),safe:rgb("--k3"),bad:rgb("--bad"),pale:rgb("--k1"),grey:rgb("--k2"),dot:rgb("--dot")};
+ cv.width=Math.round(w*r);cv.height=Math.round(h*r);cv.style.width=w+"px";cv.style.height=h+"px";g.fillStyle=css("--bg");g.fillRect(0,0,cv.width,cv.height);
+ const im=g.createImageData(Math.round(pw*r),Math.round(ph*r));
+ for(let y=0;y<im.height;y++)for(let x=0;x<im.width;x++){const m=q.map[(q.nv-1-Math.floor(y/im.height*q.nv))*q.nd+Math.floor(x/im.width*q.nd)],a=x/r,b=y/r;
+  im.data.set([...(m===3?C.safe:m===1?((a+b)%9<4.5?C.bad:C.pale):m===2?(a%7<2.6&&b%7<2.6?C.dot:C.grey):C.bg),255],4*(y*im.width+x))}
+ g.putImageData(im,Math.round(38*r),Math.round(10*r));g.setTransform(r,0,0,r,0,0);const gx=d=>38+d*pw/3,gy=v=>10+(4-v)*ph/4;g.strokeStyle=g.fillStyle=css("--ink");g.lineWidth=2.5;g.beginPath();
+ for(let v=0;v<=4.001;v+=.02){const s=stopConstant(v,B0-e);if(s>3)break;g.lineTo(gx(s),gy(v))}g.stroke();g.lineWidth=1;g.strokeRect(38,10,pw,ph);
+ g.font="13px system-ui,sans-serif";g.textAlign="center";[0,1,2,3].forEach(t=>g.fillText(t,gx(t),ph+27));g.fillText("Distance to the wall (m)",gx(1.5),ph+46);g.textAlign="right";[0,1,2,3,4].forEach(t=>g.fillText(t,32,gy(t)+4));
+ g.save();g.translate(13,10+ph/2);g.rotate(-Math.PI/2);g.textAlign="center";g.fillText("Speed (m/s)",0,0);g.restore()}
+function compute(){const e=+$("e").value,S=solve(+$("cell").value,$("rule").value,+$("hold").value,e),q=compare(S,e);found={q,e};paint();
+ $("cv").setAttribute("aria-label",`Computed safe set: ${pc(q.fsv)} of the map false-safe, ${pc(q.fuv)} false-unsafe`);
+ const all=q.map.every(m=>m&1),none=q.map.every(m=>!(m&1));
+ $("res").innerHTML=`<b>False-safe: ${pc(q.fsv)}</b> of the map. False-unsafe: ${pc(q.fuv)}. The grid has ${(S.nd*S.nv).toLocaleString("en-GB")} nodes and settled after ${S.sweeps} sweep${S.sweeps===1?"":"s"}.`+
+ (all?" Every state is called safe: on this grid the cart moves less than half a cell per step, so it never gets anywhere.":none||q.fuv>.5?" Hardly anything is called safe: rounding gives back all the speed that braking removes.":"");}
+$("run").onclick=compute;draw();compute();onRedraw(()=>{draw();paint()});
+</script></body></html>

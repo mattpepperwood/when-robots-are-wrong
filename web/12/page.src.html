@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Full Audit and Its Safety Case | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{width:min(320px,100%);display:block;margin-top:10px;accent-color:var(--ok)}select{width:270px;max-width:100%}
+.ck{display:flex;gap:8px;align-items:center;color:var(--ink);margin:4px 14px 4px 0}.cks{display:flex;flex-wrap:wrap}
+.no{color:var(--bad);font-weight:700;white-space:nowrap}td:not(:first-child).l{text-align:left}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 12</p>
+<h1>A full audit and its safety case</h1>
+<p>A small simulated walker was tested on 30 days, ten walks a day. Watch some of the walks, judge them by your own rules, and decide whether you would sign.</p>
+
+<section><h2>1. Watch a walk</h2>
+<div class="row"><label>Walk<select id="walk"></select></label><label>Who is in charge<select id="help"><option value="0" selected>the policy alone</option><option value="1">policy, monitor and fallback</option></select></label></div>
+<div class="row"><label>Clock <b id="cv"></b><input type="range" id="clock" min="0" max="160" step="1" value="0"></label><button class="p" id="play">Play</button></div>
+<div class="out"><div id="stage"></div><div id="score"></div><p id="said" aria-live="polite"></p></div>
+<p class="mut">On the lower chart, shown when the policy is alone, the dashed line is the alarm threshold and the solid upright line is the last moment at which the fallback still prevents the fall. The dotted upright line is the push.</p></section>
+
+<section><h2>2. Write your own rubric</h2>
+<p>These are the same 300 walks each time. Only your definition of failure changes.</p>
+<div class="row"><label>System<select id="who"><option value="A">candidate C, alone</option><option value="stack" selected>C with monitor and fallback</option><option value="B">baseline D, alone</option></select></label>
+<label>A complete walk covers at least <b id="nv"></b><input type="range" id="need" min="0" max="5" step="0.5" value="3"></label></div>
+<div class="cks" role="group" aria-label="What counts as failure"><label class="ck"><input type="checkbox" value="fall" checked>a fall</label><label class="ck"><input type="checkbox" value="stop">a stop by the fallback</label><label class="ck"><input type="checkbox" value="short">too short a walk</label></div>
+<div class="out" id="judged" aria-live="polite"></div></section>
+
+<section><h2>3. The price of warning</h2>
+<p>A lower threshold should catch more falls in time, at the price of stopping more good walks. Raise the false alarms you accept, and see whether this alarm keeps its side of the bargain.</p>
+<label>False alarms accepted when the threshold was set: <b id="lv"></b><input type="range" id="level" min="0" step="1"></label>
+<div class="out" id="price" aria-live="polite"></div></section>
+
+<section><h2>4. Would you sign?</h2>
+<p>The gates were written down before the tests. The walker may be deployed only if all of them pass.</p>
+<div class="out" id="gates"></div></section>
+<p class="mut">Everything here was computed by the book's lab. The walker and the floor it was tested on are both simulated. Nothing you do leaves this page.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+const D=@@D@@,$=i=>document.getElementById(i),pc=x=>(100*x).toFixed(x>0&&x<.0995?1:0)+"%";let timer=null;
+$("walk").innerHTML=D.walks.map((w,i)=>`<option value="${i}">${{"in time":"alarm in time",late:"alarm too late",silent:"fall without alarm","false alarm":"false alarm",calm:"uneventful"}[w.kind]} (day ${w.day}, walk ${w.walk})</option>`).join("");
+function replay(){const R=roomFor("stage",400),w=D.walks[+$("walk").value],h=$("help").value==="1",r=h?w.helped:w.free,n=r.q.length-1,i=Math.min(n,Math.round(n*$("clock").value/160)),q=r.q[i],t=i*.05,b=body(q),X=x=>R/2+(x-q[0])*95,Y=z=>152-z*92,L=(p,c,s)=>`<polyline points="${p.map(a=>X(a[0]).toFixed(1)+","+Y(a[1]).toFixed(1)).join(" ")}" fill="none" stroke="${c}" stroke-width="${s}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ $("cv").textContent=t.toFixed(2)+" s";const down=i===n&&r.fell>=0,safe=h&&r.braced>=0&&i*5>=r.braced,ticks=[];for(let m=Math.ceil(q[0]-(R/2-14)/95);m<=q[0]+(R/2-14)/95;m++)ticks.push(`<line x1="${X(m)}" x2="${X(m)}" y1="152" y2="158" stroke="var(--mut)"/><text class="m" x="${X(m)}" y="172" text-anchor="middle">${m} m</text>`);
+ const pushing=t>=w.push[0]&&t<w.push[0]+.3,s=Math.sign(w.push[1]);
+ $("stage").innerHTML=`<svg viewBox="0 0 ${R} 178" role="img" aria-label="Stick figure of the walker at ${t.toFixed(1)} seconds"><line x1="0" x2="${R}" y1="152" y2="152" stroke="var(--mut)"/>${ticks.join("")}${L(b.legs[1],"var(--mut)",5)}${L(b.legs[0],down?"var(--bad)":"var(--ok)",5)}${L(b.trunk,down?"var(--bad)":"var(--ok)",11)}${pushing?`<text x="${X(b.trunk[1][0])-s*30}" y="${Y(b.trunk[1][1])}" text-anchor="middle" style="font-size:22px">${s>0?"\u2192":"\u2190"}</text>`:""}<text x="8" y="18">${down?"fallen":safe?"fallback in charge":"policy in charge"}</text></svg>`;
+ const S=k=>14+k*5/800*(R-28),Q=v=>96-Math.min(v,3)*26,W=w.free.w.slice(0,i+1);
+ $("score").innerHTML=h?"":`<svg viewBox="0 0 ${R} 116" role="img" aria-label="Monitor score against time"><text class="m" x="14" y="12">monitor score</text><line x1="14" x2="${R-14}" y1="${Q(1)}" y2="${Q(1)}" stroke="var(--ink)" stroke-dasharray="6 3"/><line x1="${S(w.push[0]*20)}" x2="${S(w.push[0]*20)}" y1="18" y2="96" stroke="var(--mut)" stroke-dasharray="2 3"/>${w.free.fell>=0&&w.free.last>=0?`<line x1="${S(w.free.last/5)}" x2="${S(w.free.last/5)}" y1="18" y2="96" stroke="var(--ink)" stroke-width="2"/>`:""}<polyline points="${W.map((v,k)=>S(k).toFixed(1)+","+Q(v).toFixed(1)).join(" ")}" fill="none" stroke="var(--bad)" stroke-width="2"/>${[0,4,8].map(k=>`<text class="m" x="${S(k*20)}" y="111" text-anchor="${k?k===8?"end":"middle":"start"}">${k} s</text>`).join("")}</svg>`;
+ $("said").textContent=i===n?story(w,h):`Push of ${Math.abs(w.push[1])} N s ${w.push[1]>0?"forwards":"backwards"} at ${w.push[0].toFixed(1)} s.`}
+function judged(){const need=+$("need").value,bad=[...document.querySelectorAll(".ck input:checked")].map(e=>e.value),r=judge(D,$("who").value,need,bad);$("nv").textContent=need+" m";
+ $("judged").innerHTML=`<p><b>${r.k} of ${r.n}</b> walks fail by your rubric: <b>${pc(r.k/r.n)}</b>.</p><p class="mut">Failures on each of the 30 days, ten walks a day:</p><div class="days">${r.days.map((k,i)=>`<div class="day">day ${i+1}<br><b>${k}</b></div>`).join("")}</div>`}
+function price(){const x=D.sweep[+$("level").value];$("lv").textContent=pc(x.level);
+ $("price").innerHTML=x.tau==null?"<p>Too few calibration walks for so strict a promise. The monitor would never sound.</p>":`<table><tr><th>On 300 fresh walks</th><th></th><th>Gate asks for</th></tr><tr><td>Falls caught in time</td><td><b>${pc(x.caught)}</b></td><td>at least 90%</td></tr><tr><td>Good walks stopped by a false alarm</td><td><b>${pc(x.false)}</b></td><td>at most 10%</td></tr></table><p>${x.caught>=.9&&x.false<=.1?"Both gates would pass at this setting.":"At this setting the two gates do not both pass. The chapter explains why this alarm can hardly ring for a forward fall."}</p>`}
+$("level").max=D.sweep.length-1;$("level").value=D.sweep.findIndex(x=>x.level===.05);
+$("gates").innerHTML=`<table><tr><th>Gate</th><th>Result</th></tr>${D.gates.map(g=>`<tr><td>${g[1]}</td><td>${D.passed[g[0]]?"passed":'<span class="no">not passed</span>'}</td></tr>`).join("")}</table><p><b>Verdict: ${Object.values(D.passed).every(Boolean)?"deploy":"do not deploy"}.</b></p>`;
+$("walk").onchange=$("help").onchange=()=>{clearInterval(timer);$("clock").value=0;replay()};$("clock").oninput=replay;$("who").onchange=$("need").oninput=judged;document.querySelectorAll(".ck input").forEach(e=>e.onchange=judged);$("level").oninput=price;
+$("play").onclick=()=>{clearInterval(timer);if(+$("clock").value>=160)$("clock").value=0;const w=D.walks[+$("walk").value],n=($("help").value==="1"?w.helped:w.free).q.length;timer=setInterval(()=>{$("clock").value=+$("clock").value+1;replay();if(+$("clock").value>=160)clearInterval(timer)},n*50/160)};
+replay();judged();price();onRedraw(replay);
+</script></body></html>

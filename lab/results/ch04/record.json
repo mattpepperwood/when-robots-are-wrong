@@ -1,0 +1,19 @@
+{
+ "command": "python ch04/run.py",
+ "seed": 20261225,
+ "seconds": 34.4,
+ "finished_utc": "2026-12-22T06:49:55.695094+00:00",
+ "python": "3.12.10",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "source_sha256": {
+  "ch04/run.py": "f8662682572384fdfdc291aeaaab7711183b6f74818eaf6937c441e0fdc2229f",
+  "rwr/cart.py": "2d9b8ad6c457060ec9123c42ad3fd8bfd413760135b5ab658fbe0dc7cf167f0b",
+  "rwr/worlds.py": "3d12611a3870815964bde23897173748e77d9d211bc78df4917e4430b1c1c43c",
+  "rwr/predpower.py": "f055a456e97540f730826f5507db35151972d15b14fa36183d8ae2d6f20c2d7e",
+  "rwr/intervals.py": "52dd6d6addb0623afa15f9a10c511255ff81e4cd395566e4c182f00474297095",
+  "rwr/output.py": "ca1bc3822a03e7b2b5981482edc21edf0bc8e8419d37c917b7c19f98ec0ab866"
+ },
+ "results_sha256": "ee8b20c185c4967fcea56219e09daf65e1c5ef93b45f34832ad890171f7cbe14"
+}

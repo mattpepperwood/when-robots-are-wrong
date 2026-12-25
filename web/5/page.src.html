@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Kinds of Uncertainty | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{width:200px;max-width:100%;display:block;margin-top:10px;accent-color:var(--ok)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.85rem;color:var(--mut);margin:8px 0}.key svg{width:26px;height:12px;display:inline-block;vertical-align:middle;margin-right:6px}
+label.c{display:flex;gap:8px;align-items:center;font-size:.95rem;color:var(--ink)}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 5</p>
+<h1>Two kinds of uncertainty</h1>
+<p>Noise stays however much you measure. Ignorance goes away with data, if the data are in the right place.</p>
+
+<section><h2>1. A steering gear with a hole in its log</h2>
+<p>Ten small networks learn how fast the rover turns for each steering command. No command in the shaded band was ever logged.</p>
+<div class="row">
+<label>Hole starts at <b id="v0"></b><input type="range" id="h0" min="-0.9" max="0.8" step="0.05" value="0.1"></label>
+<label>Hole width <b id="v1"></b><input type="range" id="h1" min="0" max="1" step="0.05" value="0.5"></label>
+<label>Commands logged <b id="v2"></b><input type="range" id="n" min="0" max="6" step="1" value="3"></label>
+<label>Sensor noise <b id="v3"></b><input type="range" id="s" min="0" max="3" step="0.25" value="1"></label></div>
+<div class="row"><label class="c"><input type="checkbox" id="w"> Show a gear with a worn tooth</label><button class="p" id="new">Log new commands</button><button id="reset">Back to the book's data</button></div>
+<div class="out"><div id="gear"></div><div class="key" id="key"></div><div id="say" aria-live="polite"></div></div>
+<p class="mut">The log always comes from the sound gear. Keep the hole over the tooth (commands 0.1 to 0.6) and the worn gear would have produced the same log, so the networks cannot tell the two apart. Move the hole away and the worn tooth is no longer a fair comparison.</p></section>
+
+<section><h2>2. The rover and the post</h2>
+<p>Half the demonstrators passed the post on the left and half on the right. Choose what the rover learned from them, and how long it follows a plan before looking again.</p>
+<div class="row"><label>The rover<select id="kind" style="width:240px"><option value="average">averages the demonstrators</option><option value="redraw">picks a side at every plan</option><option value="commit">picks a side once</option></select></label>
+<label>Length of a plan<select id="k"><option value="1">0.05 s</option><option value="5">0.25 s</option><option value="10">0.5 s</option><option value="20">1 s</option><option value="40" selected>2 s</option></select></label>
+<button class="p" id="go">Drive 40 trips</button></div>
+<div class="out"><div id="road"></div><div id="trips" aria-live="polite"><p class="mut">Press &ldquo;Drive 40 trips&rdquo;.</p></div></div><div id="tally"></div></section>
+<p class="mut">The rover is simulated, using the same equations and the same learned policies as the book's lab. To keep the page small, its averaging policy uses three networks where the book uses ten. Nothing you do here leaves this page.</p>
+</main><script>
+@@FIT@@
+@@CORE@@
+const G=@@GEAR@@,P=@@ROVER@@,$=i=>document.getElementById(i),NS=[20,40,80,120,250,500,1000],GRID=Array.from({length:101},(_,i)=>-1+i/50);
+let own=null;
+const line=(p,c,w,d)=>`<path d="M${p.map(q=>q[0].toFixed(1)+" "+q[1].toFixed(1)).join("L")}" fill="none" stroke="${c}" stroke-width="${w}"${d?` stroke-dasharray="${d}"`:""}/>`;
+function drawGear(){
+ const h=[+$("h0").value,Math.min(1,+$("h0").value+ +$("h1").value)],n=NS[+$("n").value],noise=+$("s").value,worn=$("w").checked;
+ $("v0").textContent=h[0].toFixed(2);$("v1").textContent=(h[1]-h[0]).toFixed(2);$("v2").textContent=n;$("v3").textContent=noise===1?"as in the book":noise===0?"none":noise+" times";
+ const D=own||{u:G.u,y:G.y,index:G.index},E=fitEnsemble(G.a,G.b,D.u,D.y,D.index,G.lam),R=GRID.map(x=>predict(E,x));
+ const W=roomFor("gear",400),X=u=>40+(u+1)*(W-60)/2,Y=y=>140-Math.max(-2.2,Math.min(2.2,y))*56,band=f=>`M${GRID.map((x,i)=>X(x).toFixed(1)+" "+Y(R[i].mean+2*f(R[i])).toFixed(1)).join("L")}L${GRID.map((x,i)=>X(x).toFixed(1)+" "+Y(R[i].mean-2*f(R[i])).toFixed(1)).reverse().join("L")}Z`;
+ const truth=u=>gear(u,worn?.9:0),inH=GRID.map((x,i)=>i).filter(i=>GRID[i]>h[0]&&GRID[i]<h[1]),ok=i=>Math.abs(truth(GRID[i])-R[i].mean)<=2*R[i].sdE,mid=inH.length?inH[inH.length>>1]:50;
+ $("gear").innerHTML=`<svg viewBox="0 0 ${W} 304" role="img" aria-label="Turn rate against steering command, with the ensemble's average, its two bands and the true gear">`+
+ (h[1]>h[0]?`<rect x="${X(h[0])}" y="14" width="${X(h[1])-X(h[0])}" height="252" fill="var(--line)" opacity=".55"/>`:"")+
+ [-2,-1,0,1,2].map(v=>`<text class="m" x="32" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join("")+[-1,-.5,0,.5,1].map(v=>`<text class="m" x="${X(v)}" y="282" text-anchor="middle">${v}</text>`).join("")+
+ `<text class="m" x="${X(0)}" y="299.5" text-anchor="middle">steering command</text><text class="m" x="44" y="12">turn rate (rad/s)</text>`+
+ `<path d="${band(r=>Math.hypot(r.sdE,r.sdN))}" fill="var(--ok)" opacity=".16"/><path d="${band(r=>r.sdE)}" fill="var(--ok)" opacity=".42"/>`+
+ D.u.slice(0,300).map((u,i)=>`<circle cx="${X(u).toFixed(1)}" cy="${Y(D.y[i]).toFixed(1)}" r="1.7" fill="var(--ink)" opacity=".6"/>`).join("")+
+ line(GRID.map((x,i)=>[X(x),Y(R[i].mean)]),"var(--ok)",2)+line(GRID.map(x=>[X(x),Y(truth(x))]),worn?"var(--bad)":"var(--ink)",worn?2:1.3,worn?"6 3":"2 3")+`</svg>`;
+ const k=(s,t)=>`<span><svg viewBox="0 0 26 12" aria-hidden="true">${s}</svg>${t}</span>`;
+ $("key").innerHTML=k(`<path d="M0 6H26" stroke="var(--ok)" stroke-width="2"/>`,"ensemble average")+k(`<rect width="26" height="12" fill="var(--ok)" opacity=".5"/>`,"ignorance, two &sigma;<sub>e</sub>")+k(`<rect width="26" height="12" fill="var(--ok)" opacity=".16"/>`,"noise and ignorance")+k(`<path d="M0 6H26" stroke="${worn?"var(--bad)":"var(--ink)"}" stroke-width="2" stroke-dasharray="${worn?"6 3":"2 3"}"/>`,"true gear");
+ const m=R[mid];
+ $("say").innerHTML=inH.length?`<table><tr><th>In the middle of the hole</th><th>rad/s</th></tr><tr><td>Noise, &sigma;<sub>n</sub></td><td>${m.sdN.toFixed(3)}</td></tr><tr><td>Ignorance, &sigma;<sub>e</sub></td><td>${m.sdE.toFixed(3)}</td></tr><tr><td>Actual error of the average</td><td>${Math.abs(truth(GRID[mid])-m.mean).toFixed(3)}</td></tr></table><p>The truth lies inside the ignorance band across <b>${Math.round(100*inH.filter(ok).length/inH.length)}%</b> of the hole.</p>`:"<p>There is no hole. Every command was logged.</p>"}
+function fresh(){const h0=+$("h0").value,h=[h0,Math.min(1,h0+ +$("h1").value)],D=drawLog(Math.random,NS[+$("n").value],+$("s").value,h);own={...D,index:resample(Math.random,G.a.length,D.u.length)};drawGear()}
+["h0","h1","n","s"].forEach(i=>$(i).oninput=fresh);$("new").onclick=fresh;$("w").onchange=drawGear;
+$("reset").onclick=()=>{own=null;$("h0").value=.1;$("h1").value=.5;$("n").value=3;$("s").value=1;drawGear()};drawGear();
+let R=400,trips=[];const X2=x=>R/2+x*R*.155,Y2=y=>76-y*R*.155,tally={};
+function road(T){trips=T;R=roomFor("road",400);$("road").innerHTML=`<svg viewBox="0 0 ${R} ${Math.round(Y2(-1.2)+26)}" role="img" aria-label="Paths of the rover, seen from above, around a post"><rect x="0" y="${Y2(-1.2)}" width="${R}" height="40" fill="var(--line)"/><text class="m" x="8" y="${Y2(-1.2)+16}">over the edge</text>`+
+ T.map(t=>line(t.path.map(s=>[X2(s[0]),Y2(s[1])]),t.end?"var(--bad)":"var(--ok)",1,t.end?"4 2":"")).join("")+`<circle cx="${X2(0)}" cy="76" r="${R*.031}" fill="var(--mut)"/>`+
+ T.filter(t=>t.end).map(t=>{const s=t.path[t.path.length-1],x=X2(s[0]),y=Y2(s[1]);return `<path d="M${x-4} ${y-4}l8 8m0-8l-8 8" stroke="var(--bad)" stroke-width="2.4"/>`}).join("")+`</svg>`}
+road([]);onRedraw(()=>{drawGear();road(trips)});
+$("go").onclick=()=>{const q=$("kind").value,k=+$("k").value,T=Array.from({length:40},()=>trip(P,q,k,startLine(Math.random),Math.random));road(T);
+ const a=T.filter(t=>t.end==="post").length,b=T.filter(t=>t.end==="edge").length,key=$("kind").selectedOptions[0].text+", "+$("k").selectedOptions[0].text;
+ $("trips").innerHTML=`<p><b>${a} of 40 hit the post.</b>${b?` ${b} went over the edge.`:""}</p>`;
+ const t=tally[key]=tally[key]||[0,0];t[0]+=a+b;t[1]+=40;
+ $("tally").innerHTML=`<table><tr><th>So far</th><th>Failed</th><th>Trips</th></tr>${Object.entries(tally).map(([n,v])=>`<tr><td>${n}</td><td>${v[0]}</td><td>${v[1]}</td></tr>`).join("")}</table>`};
+</script></body></html>

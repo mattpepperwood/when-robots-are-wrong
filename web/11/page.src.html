@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hunting for Failures | When Robots Are Wrong</title>
+<style>
+@@CSS@@
+input[type=range]{display:block;width:240px;max-width:100%;margin-top:8px;accent-color:var(--ok)}.pic{max-width:560px}select{width:210px}
+</style></head><body><main>
+<p class="mut">When Robots Are Wrong &middot; Chapter 11</p>
+<h1>Hunting for failures</h1>
+<p>A rover with a learned policy, three monitors and a safety filter. It survived 1000 trips with each fault on its own. What about two at once?</p>
+
+<section><h2>1. Pick your bad luck</h2>
+<p>Each ingredient is set to its worst. The place, the moment and the bumps of the floor vary from trip to trip.</p>
+<div class="row"><label>First ingredient<select id="a"></select></label><label>Second ingredient<select id="b"></select></label></div>
+<div class="out"><div id="bar" class="pic"></div><p id="pair" aria-live="polite"></p></div></section>
+
+<section><h2>2. Watch the hunter learn</h2>
+<p>Each round draws 500 trips, keeps the 50 that came closest to the edge, and moves the next round towards them. Every mark is one trip.</p>
+<p class="mut">The axes show how unlucky a trip is, not centimetres. Between &minus;1 and 1 the ingredient is absent. From there it grows until 2, where it reaches its limit: the size used in part 1. A number beyond 2 is rarer luck, but the fault is no bigger. Below &minus;1 the fault points away from the edge.</p>
+<div class="row"><label>Round: <b id="rv"></b><input type="range" id="round" min="1" max="5" step="1" value="1"></label>
+<label>Show the wrong reading against<select id="axis"><option value="1">the shove</option><option value="2">the spin</option></select></label></div>
+<div class="out"><div id="cloud" class="pic"></div><p id="hit" aria-live="polite"></p></div></section>
+
+<section><h2>3. When would you believe it?</h2>
+<p>Ten teams each estimate how often the rover fails in everyday driving, from 2000 weighted trips. Reveal their answers one at a time.</p>
+<div class="row"><label>Where the trips come from<select id="kind" style="width:250px"><option value="one">the sampler left by a hunt</option><option value="pairs">one sampler for each bad pair</option></select></label>
+<button class="p" id="next">Next team</button><button id="truth">Show the truth</button></div>
+<div class="out"><div id="est" class="pic"></div><p id="told" aria-live="polite"></p></div></section>
+<p class="mut">All results were computed by the book's lab and are replayed here. The robot and its bad luck are invented. Nothing leaves this page.</p>
+</main><script>
+@@FIT@@
+const D=@@DATA@@;
+const $=i=>document.getElementById(i),names={bias:"wrong sideways reading",drift:"drifting reading",freeze:"frozen sensor",shove:"shove",spin:"spin",grip:"slippery floor"},keys=Object.keys(names);
+const pc=(x,d=1)=>(100*x).toFixed(d)+"%",say1=k=>"a "+names[k];
+for(const [id,first] of [["a","bias"],["b","shove"]]){$(id).innerHTML=keys.map(k=>`<option value="${k}"${k===first?" selected":""}>${names[k]}</option>`).join("");$(id).value=first}
+function lookup(a,b){return a===b?D.singles.find(s=>s.name===a):D.pairs.find(p=>p.pair.includes(a)&&p.pair.includes(b))}
+function pair(){const a=$("a").value,b=$("b").value,r=lookup(a,b),s=r.fails/r.trips,W=roomFor("bar",510),w=Math.max(s*(W-30),0);
+ $("bar").innerHTML=`<svg viewBox="0 0 ${W} 70" role="img" aria-label="${pc(s)} of trips fail"><rect x="15" y="14" width="${W-30}" height="30" fill="none" stroke="var(--mut)"/><rect x="15" y="14" width="${w}" height="30" fill="var(--bad)"/><text class="m" x="15" y="62">0%</text><text class="m" x="${W-15}" y="62" text-anchor="end">all trips fail</text></svg>`;
+ $("pair").innerHTML=(a===b?`Only ${say1(a)}: `:`${say1(a)[0].toUpperCase()+say1(a).slice(1)} together with ${say1(b)}: `)+`<b>${r.fails} of ${r.trips} trips fail.</b>`+(s>.05?" Alone, neither caused a failure in 1000 trips.":"")}
+function cloud(){const n=+$("round").value,k=+$("axis").value,R=D.rounds[n-1],W=roomFor("cloud",510),X=x=>50+(x+4.5)*46*(W-64)/446,Y=y=>16+(5-y)*28,out=v=>v[0]<-4.5||v[0]>5.4||v[k]<-4.5||v[k]>5.4;$("rv").textContent=n+" of 5";
+ let ok="",bad="";R.z.forEach((v,i)=>{if(out(v))return;const x=X(v[0]).toFixed(1),y=Y(v[k]).toFixed(1);if(R.fail[i])bad+=`M${+x-4} ${+y-4}l8 8m0 -8l-8 8`;else ok+=`<circle cx="${x}" cy="${y}" r="2.6"/>`});
+ $("cloud").innerHTML=`<svg viewBox="0 0 ${W} 320" role="img" aria-label="Round ${n}: ${pc(R.hit)} of trips fail"><rect x="50" y="16" width="${W-64}" height="266" fill="var(--bg)"/><g fill="var(--ok)" opacity=".5">${ok}</g><path d="${bad}" stroke="var(--bad)" stroke-width="2.2"/>`+
+ [-4,-2,0,2,4].map(t=>`<text class="m" x="${X(t)}" y="298" text-anchor="middle">${t}</text><text class="m" x="42" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join("")+`<text class="m" x="${W<400?W/2:W/2+18}" y="316" text-anchor="middle">Wrong reading (full size from 2)</text><text class="m" transform="translate(14 150) rotate(-90)" text-anchor="middle">${k===1?"Shove":"Spin"}</text></svg>`;
+ $("hit").innerHTML=`In this round <b>${pc(R.hit)}</b> of trips fail. In everyday driving the same rover fails in <b>${pc(D.p,2)}</b> of trips, whatever the round.`}
+let shown=1,truth=false;
+function est(){const k=$("kind").value,W=roomFor("est",510),X=x=>40+Math.min(x,.012)/.012*(W-60),Y=i=>22+i*24;let g="";
+ for(let i=0;i<shown;i++){const e=D.hunts[i][k],lo=Math.max(e.p-1.96*e.se,0),hi=e.p+1.96*e.se;g+=`<path d="M${X(lo)} ${Y(i)}H${X(hi)}" stroke="var(--ok)" stroke-width="3"/><circle cx="${X(e.p)}" cy="${Y(i)}" r="6" fill="var(--ok)" stroke="var(--bg)" stroke-width="1.5"/>`}
+ $("est").innerHTML=`<svg viewBox="0 0 ${W} 300" role="img" aria-label="${shown} estimates of the failure rate"><rect x="40" y="8" width="${W-60}" height="248" fill="var(--bg)"/>`+(truth?`<rect x="${X(D.lo)}" y="8" width="${X(D.hi)-X(D.lo)}" height="248" fill="var(--mut)" opacity=".35"/><path d="M${X(D.p)} 8V256" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`:"")+g+
+ [0,.002,.004,.006,.008,.01,.012].map(t=>`<text class="m" x="${X(t)}" y="274" text-anchor="middle">${(100*t).toFixed(1)}%</text>`).join("")+D.hunts.map((h,i)=>`<text class="m" x="32" y="${Y(i)+4}" text-anchor="end">${i+1}</text>`).join("")+`<text class="m" x="${X(.006)}" y="294" text-anchor="middle">Estimated failure rate</text></svg>`;
+ const e=D.hunts[shown-1][k],inside=D.hunts.slice(0,shown).filter(h=>Math.abs(h[k].p-D.p)<=1.96*h[k].se).length;
+ $("told").innerHTML=`Team ${shown} says <b>${pc(e.p,2)}</b>, give or take ${pc(1.96*e.se,2)}.${e.p+1.96*e.se>.012?" Its line runs off the right of the chart.":""}`+(truth?` Counting ${D.fails} failures in ${D.n.toLocaleString("en-GB")} everyday trips gives <b>${pc(D.p,2)}</b>. ${inside} of the ${shown} interval${shown===1?"":"s"} shown contain${shown===1?"s":""} it.`:"");
+ $("next").disabled=shown>=D.hunts.length;$("truth").textContent=truth?"Hide the truth":"Show the truth"}
+$("a").oninput=$("b").oninput=pair;$("round").oninput=$("axis").oninput=cloud;$("kind").oninput=()=>{shown=1;truth=false;est()};
+$("next").onclick=()=>{shown=Math.min(shown+1,D.hunts.length);est()};$("truth").onclick=()=>{truth=!truth;est()};pair();cloud();est();onRedraw(()=>{pair();cloud();est()});
+</script></body></html>

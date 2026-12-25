@@ -1,0 +1,17 @@
+{
+ "command": "python ch02/run.py",
+ "seed": 20261222,
+ "repeats": 10000,
+ "started_utc": "2026-12-22T17:48:07.499038+00:00",
+ "seconds": 3.1,
+ "python": "3.12.10",
+ "numpy": "2.5.3",
+ "scipy": "1.18.1",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "source_sha256": {
+  "ch02/run.py": "005a5a2e24ebba47e84048fc9b5c26f545fa023a4d299903752066d41fd47bf3",
+  "rwr/cart.py": "2d9b8ad6c457060ec9123c42ad3fd8bfd413760135b5ab658fbe0dc7cf167f0b",
+  "rwr/intervals.py": "52dd6d6addb0623afa15f9a10c511255ff81e4cd395566e4c182f00474297095"
+ },
+ "results_sha256": "7aefe7959a8cd297c4b9966db566778302badaf1d20ae5c78405a69a2832a62c"
+}

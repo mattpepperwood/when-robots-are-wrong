@@ -1,0 +1,44 @@
+{
+ "seed": 1111,
+ "p": 0.00329,
+ "lo": 0.002953654508147871,
+ "hi": 0.0036645058461543725,
+ "layers": {
+  "neither": 0.04565,
+  "filter": 0.03955,
+  "monitor": 0.003,
+  "both": 0.003
+ },
+ "stopped": 0.727,
+ "single_fails": 0,
+ "dangerous": 7,
+ "pairs_failing": {
+  "bias+drift": 138,
+  "bias+freeze": 0,
+  "bias+shove": 95,
+  "bias+spin": 89,
+  "bias+grip": 12,
+  "drift+freeze": 0,
+  "drift+shove": 14,
+  "drift+spin": 30,
+  "drift+grip": 0,
+  "freeze+shove": 0,
+  "freeze+spin": 1,
+  "freeze+grip": 0,
+  "shove+spin": 72,
+  "shove+grip": 0,
+  "spin+grip": 0
+ },
+ "bias_drift": 0.69,
+ "cover": {
+  "one": 6,
+  "pairs": 10
+ },
+ "one": 0.003388113211619993,
+ "pairs": 0.0033451278269991712,
+ "patched": 0.000900225504122318,
+ "hit": [
+  0.074,
+  0.336
+ ]
+}
